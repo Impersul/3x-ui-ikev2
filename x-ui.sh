@@ -1827,7 +1827,7 @@ install_strongswan_packages() {
         ubuntu | debian | armbian)
             apt-get update
             # libcharon-extra-plugins carries eap-mschapv2 on Debian/Ubuntu.
-            apt-get install -y strongswan libcharon-extra-plugins
+            apt-get install -y strongswan strongswan-swanctl libcharon-extra-plugins
             ;;
         fedora | amzn | virtuozzo | rhel | almalinux | rocky | ol)
             if [[ "${release}" != "fedora" ]] && ! dnf repolist enabled 2> /dev/null | grep -qiw epel; then
