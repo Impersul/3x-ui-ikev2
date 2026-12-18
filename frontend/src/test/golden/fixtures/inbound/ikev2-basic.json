@@ -11,10 +11,7 @@
         "password": "ikev2password123"
       }
     ],
-    "dnsServers": [
-      "1.1.1.1",
-      "8.8.8.8"
-    ],
+    "dnsServers": ["1.1.1.1", "8.8.8.8"],
     "dpdDelay": "30s",
     "dpdTimeout": "120s",
     "eapMethod": "eap-mschapv2",
