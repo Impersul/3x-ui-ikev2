@@ -955,6 +955,7 @@ uninstall() {
     fi
 
     remove_ikev2_host_config
+    remove_openvpn_host_config
 
     rm /etc/x-ui/ -rf
     rm ${xui_folder}/ -rf
@@ -1729,6 +1730,7 @@ show_status() {
     show_xray_status
     show_mtproto_status
     show_strongswan_status
+    show_openvpn_status
 }
 
 show_enable_status() {
@@ -1990,6 +1992,221 @@ strongswan_menu() {
         *)
             echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
             strongswan_menu
+            ;;
+    esac
+}
+
+# --- OpenVPN host setup ------------------------------------------------------
+# The panel generates /etc/openvpn/server/x-ui-openvpn.conf (plus sibling
+# cert/key files) and drives the daemon; this menu only owns the host side:
+# package, service, forwarding, and the default 443/tcp firewall opening.
+
+openvpn_installed() {
+    command -v openvpn > /dev/null 2>&1
+}
+
+openvpn_unit() {
+    if systemctl cat openvpn-server@x-ui-openvpn > /dev/null 2>&1; then
+        echo "openvpn-server@x-ui-openvpn"
+    elif systemctl cat openvpn@x-ui-openvpn > /dev/null 2>&1; then
+        echo "openvpn@x-ui-openvpn"
+    elif systemctl cat openvpn > /dev/null 2>&1; then
+        echo "openvpn"
+    else
+        echo "openvpn-server@x-ui-openvpn"
+    fi
+}
+
+openvpn_service() {
+    local action="$1" unit
+    if [[ $release == "alpine" ]]; then
+        case "$action" in
+            enable) rc-update add openvpn default ;;
+            disable) rc-update del openvpn default ;;
+            *) rc-service openvpn "$action" ;;
+        esac
+        return $?
+    fi
+    unit=$(openvpn_unit)
+    systemctl "$action" "$unit"
+}
+
+install_openvpn_packages() {
+    # python3 runs the panel-generated auth-user-pass-verify script.
+    case "${release}" in
+        ubuntu | debian | armbian)
+            apt-get update
+            apt-get install -y openvpn python3
+            ;;
+        fedora | amzn | virtuozzo | rhel | almalinux | rocky | ol)
+            if [[ "${release}" != "fedora" ]] && ! dnf repolist enabled 2> /dev/null | grep -qiw epel; then
+                dnf install -y epel-release \
+                    || dnf install -y "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm" \
+                    || echo -e "${yellow}Could not enable the EPEL repository; OpenVPN is only available from EPEL on this distro, continuing anyway.${plain}"
+            fi
+            dnf makecache -y && dnf -y install openvpn python3
+            ;;
+        centos)
+            if [[ "${VERSION_ID}" =~ ^7 ]]; then
+                yum makecache -y && yum install epel-release -y
+                yum -y install openvpn python3
+            else
+                if ! dnf repolist enabled 2> /dev/null | grep -qiw epel; then
+                    dnf install -y epel-release \
+                        || dnf install -y "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm" \
+                        || echo -e "${yellow}Could not enable the EPEL repository; OpenVPN is only available from EPEL on this distro, continuing anyway.${plain}"
+                fi
+                dnf makecache -y && dnf -y install openvpn python3
+            fi
+            ;;
+        arch | manjaro | parch)
+            pacman -Sy --noconfirm openvpn python
+            ;;
+        alpine)
+            apk add openvpn python3
+            ;;
+        opensuse-*)
+            zypper --non-interactive install openvpn python3
+            ;;
+        *)
+            echo -e "${red}Unsupported operating system. Please install OpenVPN manually.${plain}\n"
+            return 1
+            ;;
+    esac
+    openvpn_installed
+}
+
+openvpn_enable_forwarding() {
+    if [ -d "/etc/sysctl.d/" ]; then
+        echo "net.ipv4.ip_forward = 1" > "/etc/sysctl.d/99-x-ui-openvpn.conf" || return 1
+        # Apply only our file, like enable_bbr (see issue #5160). This is a
+        # separate file from IKEv2's 99-x-ui-ikev2.conf, so removing one
+        # protocol's host config never drops the other's forwarding.
+        sysctl -p /etc/sysctl.d/99-x-ui-openvpn.conf > /dev/null 2>&1
+    else
+        sysctl -w net.ipv4.ip_forward=1 > /dev/null 2>&1
+    fi
+    [[ $(sysctl -n net.ipv4.ip_forward 2> /dev/null) == "1" ]]
+}
+
+openvpn_ufw_open() {
+    # Only touch UFW when it is already the host firewall; never install it.
+    # Only the default 443/tcp is opened: a UDP or custom-port inbound, and
+    # firewalld/nftables hosts, need a manual firewall opening.
+    command -v ufw > /dev/null 2>&1 || return 0
+    if ufw status 2> /dev/null | grep -q "Status: active"; then
+        ufw allow 443/tcp > /dev/null
+        echo -e "${green}UFW: opened 443/tcp for OpenVPN (open UDP/custom ports manually; firewalld/nftables are not touched).${plain}"
+    else
+        echo -e "${yellow}UFW is present but inactive; open 443/tcp in your firewall for OpenVPN (UDP/custom ports and firewalld/nftables need manual openings).${plain}"
+    fi
+}
+
+setup_openvpn_for_lifecycle() {
+    if ! openvpn_installed; then
+        echo -e "${green}OpenVPN is not installed. Installing now...!${plain}\n"
+        if ! install_openvpn_packages; then
+            echo -e "${red}OpenVPN installation failed.${plain}\n"
+            return 1
+        fi
+        echo -e "${green}OpenVPN installed successfully!${plain}\n"
+    else
+        echo -e "${yellow}OpenVPN is already installed.${plain}\n"
+    fi
+    mkdir -p /etc/openvpn/server || return 1
+    chmod 0750 /etc/openvpn/server || return 1
+    openvpn_enable_forwarding || echo -e "${yellow}Could not enable IPv4 forwarding; OpenVPN clients will have no internet until net.ipv4.ip_forward=1.${plain}"
+    openvpn_ufw_open
+    openvpn_service enable > /dev/null 2>&1
+    # The daemon can only start once the panel has written its config; before
+    # that, enabling the unit and pointing at the panel is enough.
+    if [[ -f /etc/openvpn/server/x-ui-openvpn.conf ]]; then
+        if ! openvpn_service restart > /dev/null 2>&1 && ! openvpn_service start > /dev/null 2>&1; then
+            echo -e "${red}OpenVPN service failed to start.${plain}\n"
+            return 1
+        fi
+        echo -e "${green}OpenVPN host setup finished and the service was started.${plain}\n"
+    else
+        echo -e "${green}OpenVPN host setup finished. Create an openvpn inbound in the panel; it writes /etc/openvpn/server/x-ui-openvpn.conf and starts the service.${plain}\n"
+    fi
+    return 0
+}
+
+openvpn_status() {
+    if ! openvpn_installed; then
+        echo -e "OpenVPN state: ${red}Not Installed${plain} (menu 31 installs it)"
+        return 1
+    fi
+    local version config_note=""
+    version=$(openvpn --version 2> /dev/null | head -1)
+    [[ -f /etc/openvpn/server/x-ui-openvpn.conf ]] || config_note=", no panel config yet"
+    if [[ $release == "alpine" ]]; then
+        if rc-service openvpn status > /dev/null 2>&1; then
+            echo -e "OpenVPN state: ${green}Running${plain} (${version}${config_note})"
+        else
+            echo -e "OpenVPN state: ${red}Not Running${plain} (${version}${config_note})"
+        fi
+    elif systemctl is-active --quiet "$(openvpn_unit)"; then
+        echo -e "OpenVPN state: ${green}Running${plain} (${version}${config_note})"
+    else
+        echo -e "OpenVPN state: ${red}Not Running${plain} (${version}${config_note})"
+    fi
+}
+
+# Silent when OpenVPN is absent, like show_mtproto_status.
+show_openvpn_status() {
+    openvpn_installed || return
+    openvpn_status
+}
+
+remove_openvpn_host_config() {
+    openvpn_service stop > /dev/null 2>&1
+    openvpn_service disable > /dev/null 2>&1
+    rm -f /etc/sysctl.d/99-x-ui-openvpn.conf
+    rm -rf -- /etc/openvpn/server/x-ui-openvpn.conf /etc/openvpn/server/x-ui-openvpn-*
+    # 443/tcp is deliberately left open in UFW: it is a generic port another
+    # service (e.g. a VLESS inbound) may be using.
+    echo -e "${green}OpenVPN host config removed (OpenVPN package and any 443/tcp firewall opening left in place).${plain}"
+}
+
+openvpn_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Repair OpenVPN"
+    echo -e "${green}\t2.${plain} Service Status"
+    echo -e "${green}\t3.${plain} Service Restart"
+    echo -e "${green}\t4.${plain} Remove OpenVPN Host Config (keeps package)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0)
+            show_menu
+            ;;
+        1)
+            setup_openvpn_for_lifecycle
+            openvpn_menu
+            ;;
+        2)
+            openvpn_status
+            openvpn_menu
+            ;;
+        3)
+            if [[ -f /etc/openvpn/server/x-ui-openvpn.conf ]]; then
+                openvpn_service restart
+            else
+                echo -e "${yellow}No OpenVPN config yet; create an openvpn inbound in the panel first.${plain}"
+            fi
+            openvpn_status
+            openvpn_menu
+            ;;
+        4)
+            confirm "Remove OpenVPN host config and stop OpenVPN?" "n"
+            if [[ $? == 0 ]]; then
+                remove_openvpn_host_config
+            fi
+            openvpn_menu
+            ;;
+        *)
+            echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
+            openvpn_menu
             ;;
     esac
 }
@@ -4651,6 +4868,8 @@ show_usage() {
 │  ${blue}x-ui disable${plain}               - Disable Autostart on OS Startup  │
 │  ${blue}x-ui log${plain}                   - Check logs                       │
 │  ${blue}x-ui banlog${plain}                - Check Fail2ban ban logs          │
+│  ${blue}x-ui setup-strongswan${plain}      - Setup IKEv2 (strongSwan) host    │
+│  ${blue}x-ui setup-openvpn${plain}         - Setup OpenVPN host               │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
@@ -4703,10 +4922,11 @@ show_menu() {
 │  ${green}28.${plain} Speedtest by Ookla                       │
 │  ${green}29.${plain} Librespeed                               │
 │  ${green}30.${plain} IKEv2 (strongSwan)                       │
+│  ${green}31.${plain} OpenVPN                                  │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-30]: " num
+    echo && read -rp "Please enter your selection [0-31]: " num
 
     case "${num}" in
         0)
@@ -4802,8 +5022,11 @@ show_menu() {
         30)
             strongswan_menu
             ;;
+        31)
+            openvpn_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-30]"
+            LOGE "Please enter the correct number [0-31]"
             ;;
     esac
 }
@@ -4845,6 +5068,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-strongswan")
             setup_strongswan_for_lifecycle "${2:-update}"
+            ;;
+        "setup-openvpn")
+            setup_openvpn_for_lifecycle "${2:-update}"
             ;;
         "update")
             check_install 0 && update 0

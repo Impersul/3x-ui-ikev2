@@ -41,6 +41,7 @@ const MULTI_CLIENT_PROTOCOLS = new Set([
   'tuic',
   'masque',
   'ikev2',
+  'openvpn',
 ]);
 
 const EMPTY: ClientBulkAddFormValues = {

@@ -162,6 +162,8 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	g.GET("/amneziawgKernelReadiness", a.getAmneziaWGKernelReadiness)
 	g.GET("/ikev2Status", a.getIkev2Status)
 	g.GET("/ikev2Profile/:id/:email", a.getIkev2Profile)
+	g.GET("/openvpnStatus", a.getOpenvpnStatus)
+	g.GET("/openvpnProfile/:id/:email", a.getOpenvpnProfile)
 
 	g.POST("/add", a.addInbound)
 	g.POST("/del/:id", a.delInbound)
@@ -177,6 +179,7 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	g.POST("/:id/fallbacks", a.setFallbacks)
 	g.POST("/pushClientTraffics", a.pushClientTraffics)
 	g.POST("/ikev2Service/:action", a.ikev2Service)
+	g.POST("/openvpnService/:action", a.openvpnService)
 }
 
 func (a *InboundController) reconcileInboundRemark(c *gin.Context) {

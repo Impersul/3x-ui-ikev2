@@ -1684,6 +1684,9 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	if err := s.normalizeIkev2Settings(inbound); err != nil {
 		return inbound, false, err
 	}
+	if err := s.normalizeOpenvpnSettings(inbound); err != nil {
+		return inbound, false, err
+	}
 	if inbound.NodeID != nil {
 		if err := checkNodeCanHostProtocol(database.GetDB(), *inbound.NodeID, inbound.Protocol); err != nil {
 			return inbound, false, err
@@ -1902,7 +1905,7 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 					payload, bErr := s.buildInboundForLocalRuntime(tx, inbound)
 					if bErr != nil {
 						logger.Debug("Unable to prepare runtime inbound config:", bErr)
-						if inbound.Protocol != model.MTProto && inbound.Protocol != model.TUIC && inbound.Protocol != model.IKEv2 {
+						if inbound.Protocol != model.MTProto && inbound.Protocol != model.TUIC && inbound.Protocol != model.IKEv2 && inbound.Protocol != model.OpenVPN {
 							needRestart = true
 						}
 					} else {
@@ -1911,7 +1914,7 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 								logger.Debug("New inbound added on", rt.Name(), ":", inbound.Tag)
 							} else {
 								logger.Debug("Unable to add inbound on", rt.Name(), ":", err1)
-								if inbound.Protocol != model.MTProto && inbound.Protocol != model.TUIC && inbound.Protocol != model.IKEv2 {
+								if inbound.Protocol != model.MTProto && inbound.Protocol != model.TUIC && inbound.Protocol != model.IKEv2 && inbound.Protocol != model.OpenVPN {
 									needRestart = true
 								}
 							}
@@ -2282,15 +2285,19 @@ func (s *InboundService) SetInboundEnable(id int, enable bool) (bool, error) {
 			return nil
 		}
 		// A restored or hand-edited row may reach activation with unchecked ports.
-		if enable && inbound.NodeID == nil && inbound.Protocol == model.IKEv2 {
+		if enable && inbound.NodeID == nil &&
+			(inbound.Protocol == model.IKEv2 || inbound.Protocol == model.OpenVPN) {
 			var count int64
 			if err := tx.Model(model.Inbound{}).
-				Where("protocol = ? AND enable = ? AND node_id IS NULL AND id != ?", model.IKEv2, true, id).
+				Where("protocol = ? AND enable = ? AND node_id IS NULL AND id != ?", inbound.Protocol, true, id).
 				Count(&count).Error; err != nil {
 				return err
 			}
-			if count > 0 {
+			if count > 0 && inbound.Protocol == model.IKEv2 {
 				return common.NewError("ikev2: only one enabled IKEv2 inbound is allowed per server (strongSwan listens on UDP 500/4500)")
+			}
+			if count > 0 {
+				return common.NewError("openvpn: only one enabled OpenVPN inbound is allowed per server (one system OpenVPN daemon config)")
 			}
 		}
 		if enable && inbound.NodeID == nil {
@@ -2387,7 +2394,7 @@ func validateUpdatedInboundClients(protocol model.Protocol, clients, existing []
 	}
 	for _, client := range clients {
 		switch protocol {
-		case model.Hysteria, model.MASQUE, model.TUIC, model.IKEv2:
+		case model.Hysteria, model.MASQUE, model.TUIC, model.IKEv2, model.OpenVPN:
 			if err := validateClientProtocolCredentials(protocol, client); err != nil {
 				return err
 			}
@@ -2456,6 +2463,9 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 		return inbound, false, err
 	}
 	if err := s.normalizeIkev2Settings(inbound); err != nil {
+		return inbound, false, err
+	}
+	if err := s.normalizeOpenvpnSettings(inbound); err != nil {
 		return inbound, false, err
 	}
 	inbound.SubSortIndex = normalizeSubSortIndex(inbound.SubSortIndex)
@@ -2911,7 +2921,7 @@ func inboundSettingsWithoutClientsEqual(a, b string) bool {
 // servedOutsideXray: these protocols run under their own manager, whose update
 // reconfigures in place where a Del+Add would drop every live session.
 func servedOutsideXray(protocol model.Protocol) bool {
-	return protocol == model.MTProto || protocol == model.TUIC || protocol == model.AmneziaWG || protocol == model.IKEv2
+	return protocol == model.MTProto || protocol == model.TUIC || protocol == model.AmneziaWG || protocol == model.IKEv2 || protocol == model.OpenVPN
 }
 
 // applyInboundUserOps handles client-only changes in place, or returns false

@@ -15,6 +15,7 @@ import {
   type MasqueInboundSettings,
 } from '@/schemas/protocols/inbound/masque';
 import type { MixedInboundSettings } from '@/schemas/protocols/inbound/mixed';
+import type { OpenvpnClient, OpenvpnInboundSettings } from '@/schemas/protocols/inbound/openvpn';
 import type { MtprotoClient, MtprotoInboundSettings } from '@/schemas/protocols/inbound/mtproto';
 import type {
   ShadowsocksClient,
@@ -172,6 +173,21 @@ export interface Ikev2ClientSeed extends ClientBaseSeed {
 // The EAP username lives in the shared client `id` field; a short lowercase
 // token reads better in native VPN settings than a UUID would.
 export function createDefaultIkev2Client(seed: Ikev2ClientSeed = {}): Ikev2Client {
+  return {
+    id: seed.id ?? RandomUtil.randomLowerAndNum(12),
+    password: seed.password ?? RandomUtil.randomLowerAndNum(16),
+    ...clientBase(seed),
+  };
+}
+
+export interface OpenvpnClientSeed extends ClientBaseSeed {
+  id?: string;
+  password?: string;
+}
+
+// The OpenVPN username lives in the shared client `id` field; a short
+// lowercase token reads better in the .ovpn login than a UUID would.
+export function createDefaultOpenvpnClient(seed: OpenvpnClientSeed = {}): OpenvpnClient {
   return {
     id: seed.id ?? RandomUtil.randomLowerAndNum(12),
     password: seed.password ?? RandomUtil.randomLowerAndNum(16),
@@ -389,6 +405,25 @@ export function createDefaultIkev2InboundSettings(): Ikev2InboundSettings {
   };
 }
 
+export function createDefaultOpenvpnInboundSettings(): OpenvpnInboundSettings {
+  return {
+    serverAddress: '',
+    listenAddress: '',
+    transport: 'tcp',
+    poolCIDR: '10.8.0.0/24',
+    dnsServers: ['1.1.1.1', '8.8.8.8'],
+    cipher: 'AES-256-GCM',
+    authDigest: 'SHA256',
+    duplicateCn: true,
+    maxSessionsPerUser: 2,
+    keepalivePing: 10,
+    keepaliveTimeout: 120,
+    tunnelMode: 'full',
+    splitNetworks: [],
+    clients: [],
+  };
+}
+
 export function createDefaultMasqueInboundSettings(): MasqueInboundSettings {
   return { clients: [], address: [...MASQUE_DEFAULT_ADDRESS_POOL] };
 }
@@ -432,7 +467,8 @@ export type AnyInboundSettings =
   | AmneziawgInboundSettings
   | TuicInboundSettings
   | MasqueInboundSettings
-  | Ikev2InboundSettings;
+  | Ikev2InboundSettings
+  | OpenvpnInboundSettings;
 
 export function createDefaultInboundSettings(protocol: string): AnyInboundSettings | null {
   switch (protocol) {
@@ -466,6 +502,8 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
       return createDefaultMasqueInboundSettings();
     case 'ikev2':
       return createDefaultIkev2InboundSettings();
+    case 'openvpn':
+      return createDefaultOpenvpnInboundSettings();
     default:
       return null;
   }

@@ -78,6 +78,7 @@ import {
   MixedFields,
   MtprotoFields,
   Ikev2Fields,
+  OpenvpnFields,
   ShadowsocksFields,
   TuicFields,
   TunFields,
@@ -317,7 +318,8 @@ export default function InboundFormModal({
     protocol !== Protocols.WIREGUARD &&
     protocol !== Protocols.TUNNEL &&
     protocol !== Protocols.TUIC &&
-    protocol !== Protocols.IKEV2;
+    protocol !== Protocols.IKEV2 &&
+    protocol !== Protocols.OPENVPN;
 
   const wPort = useWatch({ control, name: 'port' });
   const wListen = (useWatch({ control, name: 'listen' }) ?? '') as string;
@@ -543,7 +545,11 @@ export default function InboundFormModal({
     if (!open) return;
     if (!protocol) return;
     const current = getV('shareAddrStrategy') as InboundFormValues['shareAddrStrategy'] | undefined;
-    if (protocol === Protocols.MTPROTO || protocol === Protocols.IKEV2) {
+    if (
+      protocol === Protocols.MTPROTO ||
+      protocol === Protocols.IKEV2 ||
+      protocol === Protocols.OPENVPN
+    ) {
       if (current !== 'listen') setV('shareAddrStrategy', 'listen');
       if (getV('shareAddr')) setV('shareAddr', '');
       return;
@@ -603,6 +609,11 @@ export default function InboundFormModal({
         // the NAT-T port is the one clients dial.
         setV('streamSettings', { security: 'none' });
         setV('port', 4500);
+      } else if (next === Protocols.OPENVPN) {
+        // The OpenVPN daemon owns the listener outside Xray: no stream
+        // settings, and TCP 443 is the default clients dial.
+        setV('streamSettings', { security: 'none' });
+        setV('port', 443);
       } else if (next === Protocols.WIREGUARD || next === Protocols.TUNNEL) {
         setV('streamSettings', { security: 'none' });
       } else {
@@ -765,39 +776,41 @@ export default function InboundFormModal({
         <Input placeholder={t('pages.inbounds.monitorDesc')} />
       </FormField>
 
-      {protocol !== Protocols.MTPROTO && protocol !== Protocols.IKEV2 && (
-        <>
-          <FormField
-            name="shareAddrStrategy"
-            label={t('pages.inbounds.form.shareAddrStrategy')}
-            tooltip={t('pages.inbounds.form.shareAddrStrategyHelp')}
-          >
-            <NativeSelect
-              options={SHARE_ADDR_STRATEGIES.filter(
-                (strategy) => strategy !== 'node' || nodeShareOptionAvailable,
-              ).map((strategy) => ({
-                value: strategy,
-                label: t(`pages.inbounds.form.shareAddrStrategyOptions.${strategy}`),
-              }))}
-            />
-          </FormField>
-
-          {shareAddrStrategy === 'custom' && (
+      {protocol !== Protocols.MTPROTO &&
+        protocol !== Protocols.IKEV2 &&
+        protocol !== Protocols.OPENVPN && (
+          <>
             <FormField
-              name="shareAddr"
-              label={t('pages.inbounds.form.shareAddr')}
-              tooltip={t('pages.inbounds.form.shareAddrHelp')}
-              rules={{
-                validate: (value) =>
-                  isValidShareAddrInput(String(value ?? '')) ||
-                  t('pages.inbounds.form.shareAddrHelp'),
-              }}
+              name="shareAddrStrategy"
+              label={t('pages.inbounds.form.shareAddrStrategy')}
+              tooltip={t('pages.inbounds.form.shareAddrStrategyHelp')}
             >
-              <Input placeholder="edge.example.com" />
+              <NativeSelect
+                options={SHARE_ADDR_STRATEGIES.filter(
+                  (strategy) => strategy !== 'node' || nodeShareOptionAvailable,
+                ).map((strategy) => ({
+                  value: strategy,
+                  label: t(`pages.inbounds.form.shareAddrStrategyOptions.${strategy}`),
+                }))}
+              />
             </FormField>
-          )}
-        </>
-      )}
+
+            {shareAddrStrategy === 'custom' && (
+              <FormField
+                name="shareAddr"
+                label={t('pages.inbounds.form.shareAddr')}
+                tooltip={t('pages.inbounds.form.shareAddrHelp')}
+                rules={{
+                  validate: (value) =>
+                    isValidShareAddrInput(String(value ?? '')) ||
+                    t('pages.inbounds.form.shareAddrHelp'),
+                }}
+              >
+                <Input placeholder="edge.example.com" />
+              </FormField>
+            )}
+          </>
+        )}
 
       <FormField
         name="subSortIndex"
@@ -949,6 +962,8 @@ export default function InboundFormModal({
       {protocol === Protocols.MTPROTO && <MtprotoFields />}
 
       {protocol === Protocols.IKEV2 && <Ikev2Fields />}
+
+      {protocol === Protocols.OPENVPN && <OpenvpnFields />}
 
       {protocol === Protocols.SHADOWSOCKS && <ShadowsocksFields isSSWith2022={isSSWith2022} />}
 
@@ -1343,6 +1358,7 @@ export default function InboundFormModal({
                     Protocols.TUIC,
                     Protocols.MASQUE,
                     Protocols.IKEV2,
+                    Protocols.OPENVPN,
                   ] as string[]
                 ).includes(protocol) ||
                 isFallbackHost ||

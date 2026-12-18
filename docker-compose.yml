@@ -19,6 +19,10 @@ services:
     cap_add:
       - NET_ADMIN
       - NET_RAW
+    # OpenVPN (XUI_ENABLE_OPENVPN=true below) also needs the TUN device;
+    # uncomment together with the env flag and the port example below:
+    # devices:
+    #   - /dev/net/tun:/dev/net/tun
     volumes:
       - $PWD/db/:/etc/x-ui/
       - $PWD/cert/:/root/cert/
@@ -32,6 +36,11 @@ services:
       # UDP ports below and keep the ip_forward sysctl. NET_ADMIN above is
       # required for NAT/MSS rules the panel installs.
       XUI_ENABLE_IKEV2: "false"
+      # OpenVPN: set to "true" to start it from the panel-written config
+      # (/etc/openvpn/server/x-ui-openvpn.conf); also uncomment the
+      # /dev/net/tun device above, publish the port below, and keep the
+      # ip_forward sysctl. NET_ADMIN above is required.
+      XUI_ENABLE_OPENVPN: "false"
       # Memory tuning. The panel keeps RAM low via GOGC + periodic release; it no
       # longer sets a soft limit from total host RAM (no benefit, risks GC thrash).
       # XUI_GOGC: "75"              # lower = less RAM, slightly more CPU; GOGC env overrides
@@ -50,7 +59,7 @@ services:
       # XUI_DB_DSN: "postgres://xui:xui@postgres:5432/xui?sslmode=disable"
     tty: true
     sysctls:
-      # Required for IKEv2 client traffic forwarding (harmless otherwise).
+      # Required for IKEv2/OpenVPN client traffic forwarding (harmless otherwise).
       - net.ipv4.ip_forward=1
     ports:
       # When XUI_PORT is set, publish the same container port (for example "8080:8080").
@@ -58,6 +67,9 @@ services:
       # IKEv2 (strongSwan), used when XUI_ENABLE_IKEV2=true.
       - "500:500/udp"
       - "4500:4500/udp"
+      # OpenVPN, used when XUI_ENABLE_OPENVPN=true (default 443/tcp;
+      # change to your configured port, and /udp if the inbound is UDP):
+      # - "443:443"
     restart: unless-stopped
 
   postgres:

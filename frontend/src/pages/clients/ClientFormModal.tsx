@@ -70,6 +70,7 @@ const MULTI_CLIENT_PROTOCOLS = new Set([
   'tuic',
   'masque',
   'ikev2',
+  'openvpn',
 ]);
 
 const CLIENT_FORM_MODAL_Z_INDEX = 1000;
@@ -491,6 +492,14 @@ export default function ClientFormModal({
     return ids;
   }, [inbounds]);
 
+  const openvpnIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const row of inbounds || []) {
+      if (row && row.protocol === 'openvpn') ids.add(row.id);
+    }
+    return ids;
+  }, [inbounds]);
+
   const mtprotoDomain = useMemo(() => {
     for (const id of inboundIds || []) {
       const ib = (inbounds || []).find((row) => row.id === id);
@@ -552,6 +561,11 @@ export default function ClientFormModal({
     [inboundIds, ikev2Ids],
   );
 
+  const showOpenvpn = useMemo(
+    () => (inboundIds || []).some((id) => openvpnIds.has(id)),
+    [inboundIds, openvpnIds],
+  );
+
   function regenerateWireguardKeys() {
     const kp = Wireguard.generateKeypair();
     methods.setValue('wgPrivateKey', kp.privateKey);
@@ -598,11 +612,13 @@ export default function ClientFormModal({
   }, [showMtproto, secret, mtprotoDomain, methods]);
 
   useEffect(() => {
-    if (!showIkev2) return;
-    // A client already on an IKEv2 inbound keeps its EAP username; a fresh
-    // attach still carries the seeded UUID, which native VPN settings would
+    if (!showIkev2 && !showOpenvpn) return;
+    // A client already on an IKEv2/OpenVPN inbound keeps its username; a
+    // fresh attach still carries the seeded UUID, which the VPN login would
     // show as the username, so swap it for a short lowercase token.
-    const alreadyAttached = (attachedIds || []).some((id) => ikev2Ids.has(id));
+    const alreadyAttached = (attachedIds || []).some(
+      (id) => ikev2Ids.has(id) || openvpnIds.has(id),
+    );
     const currentId = methods.getValues('uuid');
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       currentId || '',
@@ -613,7 +629,7 @@ export default function ClientFormModal({
     if (!methods.getValues('password')) {
       methods.setValue('password', RandomUtil.randomLowerAndNum(16));
     }
-  }, [showIkev2, attachedIds, ikev2Ids, methods]);
+  }, [showIkev2, showOpenvpn, attachedIds, ikev2Ids, openvpnIds, methods]);
 
   const inboundOptions = useMemo(
     () =>
@@ -1385,9 +1401,21 @@ export default function ClientFormModal({
                   children: (
                     <>
                       <Form.Item
-                        label={t(showIkev2 ? 'pages.clients.ikev2Username' : 'pages.clients.uuid')}
+                        label={t(
+                          showOpenvpn
+                            ? 'pages.clients.openvpnUsername'
+                            : showIkev2
+                              ? 'pages.clients.ikev2Username'
+                              : 'pages.clients.uuid',
+                        )}
                         htmlFor={`${uid}-uuid`}
-                        extra={showIkev2 ? t('pages.clients.ikev2UsernameHint') : undefined}
+                        extra={
+                          showOpenvpn
+                            ? t('pages.clients.openvpnUsernameHint')
+                            : showIkev2
+                              ? t('pages.clients.ikev2UsernameHint')
+                              : undefined
+                        }
                       >
                         <Space.Compact style={{ display: 'flex' }}>
                           <Input
@@ -1402,7 +1430,7 @@ export default function ClientFormModal({
                             onClick={() =>
                               methods.setValue(
                                 'uuid',
-                                showIkev2
+                                showIkev2 || showOpenvpn
                                   ? RandomUtil.randomLowerAndNum(12)
                                   : RandomUtil.randomUUID(),
                               )

@@ -123,6 +123,22 @@ _openapi:
         username/password, so treat it like a config link.
       url: '#download-the-native-apple-mobileconfig-profile-for-one-client-of-an-ikev2-inbound-the-profile-embeds-the-panel-ca-and-the-client-eap-usernamepassword-so-treat-it-like-a-config-link'
     - depth: 2
+      title: 'OpenVPN daemon status for OpenVPN inbounds: whether OpenVPN is
+        installed, its version, whether the service unit is active, and the
+        current client/session counts. error carries the probe failure when the
+        daemon cannot be queried.'
+      url: '#openvpn-daemon-status-for-openvpn-inbounds-whether-openvpn-is-installed-its-version-whether-the-service-unit-is-active-and-the-current-clientsession-counts-error-carries-the-probe-failure-when-the-daemon-cannot-be-queried'
+    - depth: 2
+      title: 'Control the host OpenVPN service for OpenVPN inbounds: start, stop,
+        restart, or reload (regenerate the server config from the saved
+        inbound/clients and reload it).'
+      url: '#control-the-host-openvpn-service-for-openvpn-inbounds-start-stop-restart-or-reload-regenerate-the-server-config-from-the-saved-inboundclients-and-reload-it'
+    - depth: 2
+      title: Download the .ovpn profile for one client of an OpenVPN inbound. The
+        profile embeds the panel CA and the client username/password, so treat
+        it like a config link.
+      url: '#download-the-ovpn-profile-for-one-client-of-an-openvpn-inbound-the-profile-embeds-the-panel-ca-and-the-client-usernamepassword-so-treat-it-like-a-config-link'
+    - depth: 2
       title: Return every protocol URL (vless://, vmess://, trojan://, ss://,
         hysteria://, mtproto) across all inbounds and all of their clients.
         Links are rendered through the subscription engine, so the configured
@@ -319,6 +335,19 @@ _openapi:
           IKEv2 inbound. The profile embeds the panel CA and the client EAP
           username/password, so treat it like a config link.
         id: download-the-native-apple-mobileconfig-profile-for-one-client-of-an-ikev2-inbound-the-profile-embeds-the-panel-ca-and-the-client-eap-usernamepassword-so-treat-it-like-a-config-link
+      - content: 'OpenVPN daemon status for OpenVPN inbounds: whether OpenVPN is
+          installed, its version, whether the service unit is active, and the
+          current client/session counts. error carries the probe failure when
+          the daemon cannot be queried.'
+        id: openvpn-daemon-status-for-openvpn-inbounds-whether-openvpn-is-installed-its-version-whether-the-service-unit-is-active-and-the-current-clientsession-counts-error-carries-the-probe-failure-when-the-daemon-cannot-be-queried
+      - content: 'Control the host OpenVPN service for OpenVPN inbounds: start, stop,
+          restart, or reload (regenerate the server config from the saved
+          inbound/clients and reload it).'
+        id: control-the-host-openvpn-service-for-openvpn-inbounds-start-stop-restart-or-reload-regenerate-the-server-config-from-the-saved-inboundclients-and-reload-it
+      - content: Download the .ovpn profile for one client of an OpenVPN inbound. The
+          profile embeds the panel CA and the client username/password, so treat
+          it like a config link.
+        id: download-the-ovpn-profile-for-one-client-of-an-openvpn-inbound-the-profile-embeds-the-panel-ca-and-the-client-usernamepassword-so-treat-it-like-a-config-link
       - content: Return every protocol URL (vless://, vmess://, trojan://, ss://,
           hysteria://, mtproto) across all inbounds and all of their clients.
           Links are rendered through the subscription engine, so the configured
@@ -463,7 +492,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbounds/list","method":"get"},{"path":"/panel/api/inbounds/move/{id}/preview","method":"post"},{"path":"/panel/api/inbounds/move/{id}/reserve","method":"post"},{"path":"/panel/api/inbounds/move/{id}/status","method":"get"},{"path":"/panel/api/inbounds/move/operation/{operation}/start","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/cancel","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/recover","method":"post"},{"path":"/panel/api/inbounds/move/enroll/{id}","method":"post"},{"path":"/panel/api/inboundMovePeer/identity","method":"get"},{"path":"/panel/api/inboundMovePeer/enroll","method":"post"},{"path":"/panel/api/inboundMovePeer/preflight","method":"post"},{"path":"/panel/api/inboundMovePeer/reserve","method":"post"},{"path":"/panel/api/inboundMovePeer/apply","method":"post"},{"path":"/panel/api/inboundMovePeer/status","method":"post"},{"path":"/panel/api/inboundMovePeer/recoveryStatus","method":"post"},{"path":"/panel/api/inbounds/trafficSnapshot","method":"get"},{"path":"/panel/api/inbounds/list/slim","method":"get"},{"path":"/panel/api/inbounds/summary","method":"get"},{"path":"/panel/api/inbounds/catalog","method":"get"},{"path":"/panel/api/inbounds/options","method":"get"},{"path":"/panel/api/inbounds/amneziawgKernelReadiness","method":"get"},{"path":"/panel/api/inbounds/ikev2Status","method":"get"},{"path":"/panel/api/inbounds/ikev2Service/{action}","method":"post"},{"path":"/panel/api/inbounds/ikev2Profile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/allLinks","method":"get"},{"path":"/panel/api/inbounds/get/{id}","method":"get"},{"path":"/panel/api/inbounds/{id}/info","method":"get"},{"path":"/panel/api/inbounds/{id}/clients","method":"get"},{"path":"/panel/api/inbounds/{id}/peerExport","method":"get"},{"path":"/panel/api/inbounds/add","method":"post"},{"path":"/panel/api/inbounds/del/{id}","method":"post"},{"path":"/panel/api/inbounds/bulkDel","method":"post"},{"path":"/panel/api/inbounds/update/{id}","method":"post"},{"path":"/panel/api/inbounds/checkTag","method":"post"},{"path":"/panel/api/inbounds/setEnable/{id}","method":"post"},{"path":"/panel/api/inbounds/{id}/guardedRemark","method":"post"},{"path":"/panel/api/inbounds/{id}/subSortIndex","method":"post"},{"path":"/panel/api/inbounds/{id}/resetTraffic","method":"post"},{"path":"/panel/api/inbounds/{id}/delAllClients","method":"post"},{"path":"/panel/api/inbounds/resetAllTraffics","method":"post"},{"path":"/panel/api/inbounds/import","method":"post"},{"path":"/panel/api/inbounds/pushClientTraffics","method":"post"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"get"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbounds/list","method":"get"},{"path":"/panel/api/inbounds/move/{id}/preview","method":"post"},{"path":"/panel/api/inbounds/move/{id}/reserve","method":"post"},{"path":"/panel/api/inbounds/move/{id}/status","method":"get"},{"path":"/panel/api/inbounds/move/operation/{operation}/start","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/cancel","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/recover","method":"post"},{"path":"/panel/api/inbounds/move/enroll/{id}","method":"post"},{"path":"/panel/api/inboundMovePeer/identity","method":"get"},{"path":"/panel/api/inboundMovePeer/enroll","method":"post"},{"path":"/panel/api/inboundMovePeer/preflight","method":"post"},{"path":"/panel/api/inboundMovePeer/reserve","method":"post"},{"path":"/panel/api/inboundMovePeer/apply","method":"post"},{"path":"/panel/api/inboundMovePeer/status","method":"post"},{"path":"/panel/api/inboundMovePeer/recoveryStatus","method":"post"},{"path":"/panel/api/inbounds/trafficSnapshot","method":"get"},{"path":"/panel/api/inbounds/list/slim","method":"get"},{"path":"/panel/api/inbounds/summary","method":"get"},{"path":"/panel/api/inbounds/catalog","method":"get"},{"path":"/panel/api/inbounds/options","method":"get"},{"path":"/panel/api/inbounds/amneziawgKernelReadiness","method":"get"},{"path":"/panel/api/inbounds/ikev2Status","method":"get"},{"path":"/panel/api/inbounds/ikev2Service/{action}","method":"post"},{"path":"/panel/api/inbounds/ikev2Profile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/openvpnStatus","method":"get"},{"path":"/panel/api/inbounds/openvpnService/{action}","method":"post"},{"path":"/panel/api/inbounds/openvpnProfile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/allLinks","method":"get"},{"path":"/panel/api/inbounds/get/{id}","method":"get"},{"path":"/panel/api/inbounds/{id}/info","method":"get"},{"path":"/panel/api/inbounds/{id}/clients","method":"get"},{"path":"/panel/api/inbounds/{id}/peerExport","method":"get"},{"path":"/panel/api/inbounds/add","method":"post"},{"path":"/panel/api/inbounds/del/{id}","method":"post"},{"path":"/panel/api/inbounds/bulkDel","method":"post"},{"path":"/panel/api/inbounds/update/{id}","method":"post"},{"path":"/panel/api/inbounds/checkTag","method":"post"},{"path":"/panel/api/inbounds/setEnable/{id}","method":"post"},{"path":"/panel/api/inbounds/{id}/guardedRemark","method":"post"},{"path":"/panel/api/inbounds/{id}/subSortIndex","method":"post"},{"path":"/panel/api/inbounds/{id}/resetTraffic","method":"post"},{"path":"/panel/api/inbounds/{id}/delAllClients","method":"post"},{"path":"/panel/api/inbounds/resetAllTraffics","method":"post"},{"path":"/panel/api/inbounds/import","method":"post"},{"path":"/panel/api/inbounds/pushClientTraffics","method":"post"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"get"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"post"}]} showTitle />
     </>
   );
 }

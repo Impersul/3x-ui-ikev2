@@ -266,7 +266,7 @@ func (s *InboundService) buildTargetClientFromSource(source model.Client, target
 	case model.TUIC:
 		target.ID = uuid.NewString()
 		target.Password = s.generateRandomCredential(targetProtocol)
-	case model.IKEv2:
+	case model.IKEv2, model.OpenVPN:
 		target.ID = random.NumLower(12)
 		target.Password = random.NumLower(24)
 	default:

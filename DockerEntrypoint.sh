@@ -92,5 +92,24 @@ if [ "$XUI_ENABLE_IKEV2" = "true" ]; then
     fi
 fi
 
+# Start OpenVPN when enabled and the panel has already written its config
+# (first run: create the openvpn inbound in the panel, which writes
+# /etc/openvpn/server/x-ui-openvpn.conf). Needs NET_ADMIN, the /dev/net/tun
+# device, the inbound port published (default 443/tcp; UDP if configured),
+# and ip_forward sysctl (see docker-compose.yml).
+if [ "$XUI_ENABLE_OPENVPN" = "true" ]; then
+    mkdir -p /etc/openvpn/server
+    chmod 0750 /etc/openvpn/server 2>/dev/null || true
+    if ! command -v openvpn >/dev/null 2>&1; then
+        echo "XUI_ENABLE_OPENVPN=true but OpenVPN is not installed in this image" >&2
+    elif [ -f /etc/openvpn/server/x-ui-openvpn.conf ]; then
+        # Run from the config dir like openvpn-server@.service does, so
+        # relative cert/key paths in the panel-written config resolve.
+        (cd /etc/openvpn/server && openvpn --config /etc/openvpn/server/x-ui-openvpn.conf) &
+    else
+        echo "XUI_ENABLE_OPENVPN=true but /etc/openvpn/server/x-ui-openvpn.conf does not exist yet; create an openvpn inbound in the panel first" >&2
+    fi
+fi
+
 # Run x-ui
 exec /app/x-ui

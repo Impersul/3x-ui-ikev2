@@ -2110,6 +2110,24 @@ setup_strongswan() {
     return 0
 }
 
+# OpenVPN is opt-in: only set it up when requested or already present
+# (repair on update), never force the daemon on every install. A failure
+# here only warns; it never fails the panel install/update.
+setup_openvpn() {
+    if [[ "${XUI_INSTALL_OPENVPN:-}" != "true" ]] && ! command -v openvpn > /dev/null 2>&1; then
+        echo -e "${yellow}OpenVPN not installed. Run 'x-ui' menu 31 or set XUI_INSTALL_OPENVPN=true to enable it.${plain}"
+        return 0
+    fi
+    if [[ ! -x /usr/bin/x-ui ]] || ! grep -Fq 'setup_openvpn_for_lifecycle()' /usr/bin/x-ui; then
+        echo -e "${yellow}This release does not support OpenVPN setup. Skipping.${plain}"
+        return 0
+    fi
+    if ! /usr/bin/x-ui setup-openvpn "${1:-install}"; then
+        echo -e "${yellow}OpenVPN setup did not finish. Use the OpenVPN menu (x-ui, option 31) to check it.${plain}"
+    fi
+    return 0
+}
+
 # Major version of the local systemd, 0 when it cannot be determined. The
 # SystemCallFilter=@system-service group only exists from systemd 239 on (other
 # @-named groups exist since 231); on older versions an unknown group is not
@@ -2192,7 +2210,7 @@ _xui_service_write_paths_dropin() {
         bin_folder="${main_folder%/}/${bin_folder#./}"
     fi
 
-    for path in "$db_folder" "$log_folder" "$bin_folder" "$main_folder" "/etc/swanctl"; do
+    for path in "$db_folder" "$log_folder" "$bin_folder" "$main_folder" "/etc/swanctl" "/etc/openvpn"; do
         [[ "$path" == /* ]] || continue
         # ReadWritePaths= is a whitespace-separated list, and a folder whose
         # name contains whitespace cannot be written into it without relying on
@@ -2569,6 +2587,7 @@ install_x-ui() {
     fi
     setup_fail2ban "$fail2ban_mode"
     setup_strongswan install
+    setup_openvpn install
 
     # Etckeeper compatibility
     if [ -d "/etc/.git" ]; then

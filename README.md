@@ -43,6 +43,9 @@ port 4500, set the server address to your domain, add a client, and download
 the client's `.mobileconfig` from the client info dialog for native iOS VPN.
 Only one enabled IKEv2 inbound per server. You can also install/repair
 strongSwan later from the `x-ui` menu, item **30**.
+An **OpenVPN** inbound is also available: install with
+`XUI_INSTALL_OPENVPN=true` (or `x-ui` menu item **31**), then add
+protocol `openvpn` (default TCP 443) in the panel.
 
 ## Features
 

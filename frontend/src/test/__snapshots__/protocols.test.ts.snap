@@ -159,6 +159,45 @@ exports[`InboundSettingsSchema fixtures > parses mtproto-domain-fronting byte-st
 }
 `;
 
+exports[`InboundSettingsSchema fixtures > parses openvpn-basic byte-stably 1`] = `
+{
+  "protocol": "openvpn",
+  "settings": {
+    "authDigest": "SHA256",
+    "cipher": "AES-256-GCM",
+    "clients": [
+      {
+        "comment": "",
+        "email": "user1",
+        "enable": true,
+        "expiryTime": 0,
+        "id": "openvpnuser1",
+        "limitIp": 0,
+        "password": "openvpnpass123",
+        "reset": 0,
+        "subId": "",
+        "tgId": 0,
+        "totalGB": 0,
+      },
+    ],
+    "dnsServers": [
+      "1.1.1.1",
+      "8.8.8.8",
+    ],
+    "duplicateCn": true,
+    "keepalivePing": 10,
+    "keepaliveTimeout": 120,
+    "listenAddress": "",
+    "maxSessionsPerUser": 2,
+    "poolCIDR": "10.8.0.0/24",
+    "serverAddress": "vpn.example.com",
+    "splitNetworks": [],
+    "transport": "tcp",
+    "tunnelMode": "full",
+  },
+}
+`;
+
 exports[`InboundSettingsSchema fixtures > parses shadowsocks-2022 byte-stably 1`] = `
 {
   "protocol": "shadowsocks",

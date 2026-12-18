@@ -4511,7 +4511,8 @@
               "amneziawg",
               "tuic",
               "masque",
-              "ikev2"
+              "ikev2",
+              "openvpn"
             ],
             "example": "vless",
             "type": "string"
@@ -9332,6 +9333,152 @@
           },
           "404": {
             "description": "No such IKEv2 inbound or client."
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/openvpnStatus": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "OpenVPN daemon status for OpenVPN inbounds: whether OpenVPN is installed, its version, whether the service unit is active, and the current client/session counts. error carries the probe failure when the daemon cannot be queried.",
+        "operationId": "get_panel_api_inbounds_openvpnStatus",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "object",
+                      "properties": {
+                        "installed": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "serviceActive": {
+                          "type": "boolean"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "sessions": {
+                          "type": "integer"
+                        },
+                        "clients": {
+                          "type": "integer"
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/openvpnService/{action}": {
+      "post": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Control the host OpenVPN service for OpenVPN inbounds: start, stop, restart, or reload (regenerate the server config from the saved inbound/clients and reload it).",
+        "operationId": "post_panel_api_inbounds_openvpnService_action",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart",
+                "reload"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/openvpnProfile/{id}/{email}": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Download the .ovpn profile for one client of an OpenVPN inbound. The profile embeds the panel CA and the client username/password, so treat it like a config link.",
+        "operationId": "get_panel_api_inbounds_openvpnProfile_id_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "OpenVPN inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email on that inbound.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OpenVPN client profile (.ovpn).",
+            "content": {
+              "application/x-openvpn-profile": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such OpenVPN inbound or client."
           }
         }
       }

@@ -114,7 +114,7 @@ func removalLeavesXraySessions(inbound *model.Inbound) bool {
 		return false
 	}
 	switch inbound.Protocol {
-	case model.MTProto, model.AmneziaWG, model.TUIC, model.WireGuard, model.IKEv2:
+	case model.MTProto, model.AmneziaWG, model.TUIC, model.WireGuard, model.IKEv2, model.OpenVPN:
 		return false
 	default:
 		return true

@@ -76,6 +76,8 @@ export const PALETTE_KEYWORDS: Record<string, string[]> = {
     'masque',
     'ikev2',
     'strongswan',
+    'openvpn',
+    'ovpn',
   ],
   '/clients': ['clients', 'users', 'sub', 'traffic', 'quota'],
   '/groups': ['groups', 'tags', 'batch'],

@@ -51,6 +51,7 @@ const INBOUND_PROTOCOL_COLORS: Record<string, string> = {
   tunnel: 'orange',
   tuic: 'orange',
   ikev2: 'green',
+  openvpn: 'red',
 };
 
 const INBOUND_CHIP_LIMIT = 1;
@@ -220,6 +221,34 @@ export default function ClientInfoModal({
         .filter((ib): ib is InboundOption => ib?.protocol === 'ikev2'),
     [client, inboundsById],
   );
+
+  const openvpnInbounds = useMemo(
+    () =>
+      (client?.inboundIds || [])
+        .map((id) => inboundsById?.[id])
+        .filter((ib): ib is InboundOption => ib?.protocol === 'openvpn'),
+    [client, inboundsById],
+  );
+
+  async function downloadOpenvpnProfile(inboundId: number) {
+    if (!client?.email || downloadingProfileId !== null) return;
+    setDownloadingProfileId(inboundId);
+    try {
+      const response = await fetch(
+        withBasePath(
+          `/panel/api/inbounds/openvpnProfile/${inboundId}/${encodeURIComponent(client.email)}`,
+        ),
+        { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } },
+      );
+      if (!response.ok) throw new Error('OpenVPN profile download failed');
+      const content = await response.text();
+      FileManager.downloadTextFile(content, `${client.email}.ovpn`);
+    } catch (_) {
+      messageApi.error(t('pages.clients.openvpnProfileFailed'));
+    } finally {
+      setDownloadingProfileId(null);
+    }
+  }
 
   async function downloadIkev2Profile(inboundId: number) {
     if (!client?.email || downloadingProfileId !== null) return;
@@ -876,6 +905,28 @@ export default function ClientInfoModal({
                     >
                       {t('pages.clients.ikev2DownloadProfile')}
                       {ikev2Inbounds.length > 1
+                        ? ` — ${formatInboundLabel(ib.tag, ib.remark)}`
+                        : ''}
+                    </Button>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {openvpnInbounds.length > 0 && client && (
+              <>
+                <Divider>{t('pages.clients.openvpnProfile')}</Divider>
+                <p style={{ marginTop: 0 }}>{t('pages.clients.openvpnProfileHint')}</p>
+                {openvpnInbounds.map((ib) => (
+                  <div key={`openvpn-${ib.id}`} style={{ marginBottom: 8 }}>
+                    <Button
+                      icon={<DownloadOutlined aria-hidden />}
+                      loading={downloadingProfileId === ib.id}
+                      disabled={downloadingProfileId !== null}
+                      onClick={() => void downloadOpenvpnProfile(ib.id)}
+                    >
+                      {t('pages.clients.openvpnDownloadProfile')}
+                      {openvpnInbounds.length > 1
                         ? ` — ${formatInboundLabel(ib.tag, ib.remark)}`
                         : ''}
                     </Button>

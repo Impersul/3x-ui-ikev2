@@ -1,0 +1,26 @@
+{
+  "protocol": "openvpn",
+  "settings": {
+    "authDigest": "SHA256",
+    "cipher": "AES-256-GCM",
+    "clients": [
+      {
+        "email": "user1",
+        "enable": true,
+        "id": "openvpnuser1",
+        "password": "openvpnpass123"
+      }
+    ],
+    "dnsServers": ["1.1.1.1", "8.8.8.8"],
+    "duplicateCn": true,
+    "keepalivePing": 10,
+    "keepaliveTimeout": 120,
+    "listenAddress": "",
+    "maxSessionsPerUser": 2,
+    "poolCIDR": "10.8.0.0/24",
+    "serverAddress": "vpn.example.com",
+    "splitNetworks": [],
+    "transport": "tcp",
+    "tunnelMode": "full"
+  }
+}

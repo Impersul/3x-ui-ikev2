@@ -859,7 +859,7 @@ func (s *SubJsonService) getConfig(subReq *SubService, inbound *model.Inbound, c
 				continue
 			}
 			newOutbounds = append(newOutbounds, wgOutbound)
-		case "amneziawg", "tuic", "ikev2":
+		case "amneziawg", "tuic", "ikev2", "openvpn":
 			continue
 		}
 

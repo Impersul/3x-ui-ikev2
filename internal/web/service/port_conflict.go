@@ -31,6 +31,14 @@ func inboundTransports(protocol model.Protocol, streamSettings, settings string)
 		return transportUDP
 	case model.MTProto:
 		return transportTCP
+	case model.OpenVPN:
+		// Transport lives in settings; tcp is the default, so a udp
+		// OpenVPN inbound may share its port with a tcp one (and with
+		// any tcp Xray inbound), and vice versa.
+		if transport, _ := settingsField(settings, "transport").(string); strings.EqualFold(transport, "udp") {
+			return transportUDP
+		}
+		return transportTCP
 	case model.MASQUE:
 		return masqueTransports(streamSettings)
 	}

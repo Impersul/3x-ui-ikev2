@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/openvpnserver"
 	"github.com/mhsanaei/3x-ui/v3/internal/strongswan"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/random"
@@ -1280,6 +1281,15 @@ func validateClientProtocolCredentials(protocol model.Protocol, client model.Cli
 			return common.NewError("ikev2 client requires a password")
 		}
 		if err := strongswan.ValidateClient(strongswan.Client{
+			Username: client.ID, Password: client.Password, Email: client.Email,
+		}); err != nil {
+			return err
+		}
+	case model.OpenVPN:
+		if client.Password == "" {
+			return common.NewError("openvpn client requires a password")
+		}
+		if err := openvpnserver.ValidateClient(openvpnserver.Client{
 			Username: client.ID, Password: client.Password, Email: client.Email,
 		}); err != nil {
 			return err
