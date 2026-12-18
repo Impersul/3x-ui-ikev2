@@ -57,8 +57,7 @@ func TestOpenvpnNormalizeSettingsDefaultsAndHealsClients(t *testing.T) {
 		!strings.Contains(err.Error(), "server address is required") {
 		t.Errorf("missing server address err=%v", err)
 	}
-	badTransport := &model.Inbound{Protocol: model.OpenVPN,
-		Settings: `{"serverAddress":"vpn.example.com","transport":"sctp","clients":[]}`}
+	badTransport := &model.Inbound{Protocol: model.OpenVPN, Settings: `{"serverAddress":"vpn.example.com","transport":"sctp","clients":[]}`}
 	if err := svc.normalizeOpenvpnSettings(badTransport); err == nil ||
 		!strings.Contains(err.Error(), "invalid transport") {
 		t.Errorf("bad transport err=%v", err)
