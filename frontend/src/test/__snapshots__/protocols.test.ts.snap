@@ -45,6 +45,8 @@ exports[`InboundSettingsSchema fixtures > parses dnstunnel-basic byte-stably 1`]
       "1.1.1.1",
       "8.8.8.8",
     ],
+    "soarCountry": "IR",
+    "soarPreset": "stability",
   },
 }
 `;

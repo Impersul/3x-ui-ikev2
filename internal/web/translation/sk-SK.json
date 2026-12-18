@@ -940,7 +940,16 @@
         "dnstunnelEngineMasterdns": "MasterDNS",
         "dnstunnelCottenMaxSessions": "Max CottenDNS sessions",
         "dnstunnelMasterdnsMaxSessions": "Max MasterDNS sessions",
-        "dnstunnelMasterdnsMaxSessionsHint": "MasterDNS session IDs are one byte, so this is at most 255."
+        "dnstunnelMasterdnsMaxSessionsHint": "MasterDNS session IDs are one byte, so this is at most 255.",
+        "dnstunnelSoarCountry": "Soar country",
+        "dnstunnelSoarCountryHint": "Scopes Soar resolver discovery in the generated profile: Iran (IR) for Iranian networks, Global otherwise.",
+        "dnstunnelSoarCountryIran": "Iran (IR)",
+        "dnstunnelSoarCountryGlobal": "Global",
+        "dnstunnelSoarPreset": "Soar preset",
+        "dnstunnelSoarPresetHint": "Stability uses smaller query names and answers, which strict operators are less likely to drop, at some speed cost. Performance is fastest; Balanced is in between.",
+        "dnstunnelSoarPresetStability": "Stability",
+        "dnstunnelSoarPresetBalanced": "Balanced",
+        "dnstunnelSoarPresetPerformance": "Performance"
       },
       "info": {
         "mode": "Režim",

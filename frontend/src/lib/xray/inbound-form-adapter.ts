@@ -20,6 +20,10 @@ import {
   VmessClientSchema,
   WireguardClientSchema,
 } from '@/schemas/protocols/inbound';
+import {
+  DNSTUNNEL_SOAR_COUNTRIES,
+  DNSTUNNEL_SOAR_PRESETS,
+} from '@/schemas/protocols/inbound/dnstunnel';
 import type { StreamSettings } from '@/schemas/api/inbound';
 import type { Sniffing } from '@/schemas/primitives';
 import type { z } from 'zod';
@@ -180,8 +184,23 @@ export function rawInboundToFormValues(row: RawInboundRow): InboundFormValues {
   const settings = (
     protocol === 'tuic'
       ? { clients: rawSettings.clients, server: resolveTuicServerSettings(rawSettings) }
-      : rawSettings
+      : protocol === 'dnstunnel'
+        ? { ...rawSettings }
+        : rawSettings
   ) as InboundSettings['settings'];
+  if (protocol === 'dnstunnel') {
+    // Inbounds saved before the Soar country/preset settings existed have
+    // neither field; the raw settings are not schema-parsed here, so seat
+    // the IR/stability defaults (matching the Zod .default values) for the
+    // edit form selects instead of leaving them blank.
+    const s = settings as Record<string, unknown>;
+    if (!(DNSTUNNEL_SOAR_COUNTRIES as readonly string[]).includes(s.soarCountry as string)) {
+      s.soarCountry = 'IR';
+    }
+    if (!(DNSTUNNEL_SOAR_PRESETS as readonly string[]).includes(s.soarPreset as string)) {
+      s.soarPreset = 'stability';
+    }
+  }
   const rawStream = coerceJsonObject(row.streamSettings);
   const streamSettings =
     Object.keys(rawStream).length > 0 ? (rawStream as StreamSettings) : undefined;

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -25,9 +26,27 @@ func TestSettingsValidation(t *testing.T) {
 	if d.NameserverHost != "ns.soar.example.com" || len(d.Resolvers) != 2 ||
 		len(d.AllowPorts) != 2 || d.MaxSessions != 64 || d.CottenMaxSessions != 64 ||
 		d.MasterdnsMaxSessions != 64 || d.MaxStreams != 64 ||
+		d.SoarCountry != "IR" || d.SoarPreset != "stability" ||
 		!d.Engines.Enabled(EngineSoar) || !d.Engines.Enabled(EngineCotten) ||
 		!d.Engines.Enabled(EngineMasterDNS) {
 		t.Errorf("defaults wrong: %+v", d)
+	}
+	// Soar country/preset normalize trim+case to canonical forms.
+	for _, tc := range []struct{ country, preset, wantCountry, wantPreset string }{
+		{"", "", "IR", "stability"},
+		{"  ", "  ", "IR", "stability"},
+		{" ir ", " Stability ", "IR", "stability"},
+		{"global", "BALANCED", "GLOBAL", "balanced"},
+		{"GLOBAL", "Performance", "GLOBAL", "performance"},
+	} {
+		s := Settings{BaseZone: "soar.example.com", SoarCountry: tc.country, SoarPreset: tc.preset}
+		if err := s.Validate(); err != nil {
+			t.Errorf("country %q preset %q should validate: %v", tc.country, tc.preset, err)
+		}
+		if got := s.WithDefaults(); got.SoarCountry != tc.wantCountry || got.SoarPreset != tc.wantPreset {
+			t.Errorf("normalize %q/%q = %q/%q, want %q/%q",
+				tc.country, tc.preset, got.SoarCountry, got.SoarPreset, tc.wantCountry, tc.wantPreset)
+		}
 	}
 	// Unconfigured (no base zone) is saveable but not servable.
 	if err := (Settings{}).Validate(); err != nil {
@@ -48,6 +67,10 @@ func TestSettingsValidation(t *testing.T) {
 		{BaseZone: "soar.example.com", CottenMaxSessions: 70000},
 		{BaseZone: "soar.example.com", MasterdnsMaxSessions: 256},
 		{BaseZone: "soar.example.com", MaxStreams: 257},
+		{BaseZone: "soar.example.com", SoarCountry: "US"},
+		{BaseZone: "soar.example.com", SoarCountry: "iran"},
+		{BaseZone: "soar.example.com", SoarPreset: "fast"},
+		{BaseZone: "soar.example.com", SoarPreset: "stable"},
 	}
 	for i, s := range bad {
 		if err := s.Validate(); err == nil {
@@ -149,6 +172,68 @@ func TestProfileGoldens(t *testing.T) {
 
 	if _, err := ProfileLink(settings, "bogus", "user1", id); err == nil {
 		t.Error("unknown engine accepted")
+	}
+}
+
+// TestSoarProfilePresets pins the exact soarSettings block each
+// country/preset combination exports. Numbers decode as float64.
+func TestSoarProfilePresets(t *testing.T) {
+	want := func(country string, maxQName, maxAnswer, maxInflight, maxPathWindow float64) map[string]any {
+		return map[string]any{
+			"country":              country,
+			"transport":            "auto",
+			"discovery":            true,
+			"discoveryWant":        float64(1),
+			"discoveryConcurrency": float64(1),
+			"discoveryPaceMs":      float64(1500),
+			"safeQName":            float64(101),
+			"maxQName":             maxQName,
+			"maxAnswer":            maxAnswer,
+			"holdMs":               float64(500),
+			"maxInflight":          maxInflight,
+			"maxPathWindow":        maxPathWindow,
+			"maxStreams":           float64(128),
+			"streamWindowKiB":      float64(256),
+			"sendBufferKiB":        float64(64),
+			"sessionIdleSeconds":   float64(90),
+			"dialTimeoutSeconds":   float64(90),
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		settings Settings
+		want     map[string]any
+	}{
+		// No country/preset stored (pre-existing inbound): the
+		// export must default to IR + stability.
+		{"default IR stability", Settings{BaseZone: "soar.example.com"},
+			want("IR", 101, 512, 32, 8)},
+		{"GLOBAL performance", Settings{BaseZone: "soar.example.com", SoarCountry: "GLOBAL", SoarPreset: "performance"},
+			want("", 253, 1232, 128, 32)},
+		{"IR balanced", Settings{BaseZone: "soar.example.com", SoarCountry: "IR", SoarPreset: "balanced"},
+			want("IR", 180, 896, 64, 16)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			id := DeriveIdentity(testMaster, 7, "user1", 0, tc.settings.BaseZone)
+			link, err := ProfileLink(tc.settings, EngineSoar, "user1", id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := decodeProfile(t, link, "soar")["soarSettings"]
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("soarSettings = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	// Invalid stored values must not silently export a profile.
+	id := DeriveIdentity(testMaster, 7, "user1", 0, "soar.example.com")
+	for _, s := range []Settings{
+		{BaseZone: "soar.example.com", SoarCountry: "US"},
+		{BaseZone: "soar.example.com", SoarPreset: "fast"},
+	} {
+		if _, err := ProfileLink(s, EngineSoar, "user1", id); err == nil {
+			t.Errorf("invalid settings %+v exported a soar profile", s)
+		}
 	}
 }
 

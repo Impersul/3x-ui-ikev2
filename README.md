@@ -142,6 +142,17 @@ through the tunnel (80/443 by default). Expect it to be slow: DNS
 tunnelling is a last resort for networks that block everything else,
 not a replacement for IKEv2/OpenVPN.
 
+For Soar, the inbound has **Soar country** (Iran/Global, default
+Iran) and **Soar preset** (Stability/Balanced/Performance, default
+Stability) settings. Country scopes Soar's resolver discovery;
+Stability uses smaller query names and answers for strict operators
+that drop large DNS packets, Performance is faster where the network
+allows it. Put resolvers that actually answer on your clients'
+networks in the inbound's Resolvers field — public defaults are
+blocked on some networks. After changing country, preset, or
+resolvers, delete the old Soar profile in the app and re-import the
+client's link.
+
 ---
 
 Fork of [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) · GPL-3.0, see [LICENSE](LICENSE).

@@ -458,6 +458,8 @@ export function createDefaultDnstunnelInboundSettings(): DnstunnelInboundSetting
     allowPorts: [80, 443],
     allowPrivate: false,
     engines: { soar: true, cotten: true, masterdns: true },
+    soarCountry: 'IR',
+    soarPreset: 'stability',
     maxSessions: 64,
     cottenMaxSessions: 64,
     masterdnsMaxSessions: 64,

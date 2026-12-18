@@ -20,6 +20,8 @@
     "maxSessions": 64,
     "maxStreams": 64,
     "nameserverHost": "ns.example.com",
-    "resolvers": ["1.1.1.1", "8.8.8.8"]
+    "resolvers": ["1.1.1.1", "8.8.8.8"],
+    "soarCountry": "IR",
+    "soarPreset": "stability"
   }
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useWatch } from 'react-hook-form';
 import { Alert, Button, Checkbox, Divider, Input, InputNumber, Select, Space, Switch } from 'antd';
 
+import { NativeSelect } from '@/components/form/NativeSelect';
 import { FormField } from '@/components/form/rhf';
 import { selectTagRender } from '@/components/form';
 import { HttpUtil } from '@/utils';
@@ -230,6 +231,34 @@ export default function DnstunnelFields() {
         valueProp="checked"
       >
         <Checkbox />
+      </FormField>
+      <FormField
+        name={['settings', 'soarCountry']}
+        label={t('pages.inbounds.form.dnstunnelSoarCountry')}
+        tooltip={t('pages.inbounds.form.dnstunnelSoarCountryHint')}
+      >
+        <NativeSelect
+          options={[
+            { value: 'IR', label: t('pages.inbounds.form.dnstunnelSoarCountryIran') },
+            { value: 'GLOBAL', label: t('pages.inbounds.form.dnstunnelSoarCountryGlobal') },
+          ]}
+        />
+      </FormField>
+      <FormField
+        name={['settings', 'soarPreset']}
+        label={t('pages.inbounds.form.dnstunnelSoarPreset')}
+        tooltip={t('pages.inbounds.form.dnstunnelSoarPresetHint')}
+      >
+        <NativeSelect
+          options={[
+            { value: 'stability', label: t('pages.inbounds.form.dnstunnelSoarPresetStability') },
+            { value: 'balanced', label: t('pages.inbounds.form.dnstunnelSoarPresetBalanced') },
+            {
+              value: 'performance',
+              label: t('pages.inbounds.form.dnstunnelSoarPresetPerformance'),
+            },
+          ]}
+        />
       </FormField>
 
       <Divider titlePlacement="start">{t('pages.inbounds.form.dnstunnelBehavior')}</Divider>

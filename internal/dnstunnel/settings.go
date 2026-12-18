@@ -47,6 +47,24 @@ const MasterDNSVersion = "acbf1c61f907"
 // DefaultPort is the DNS port a dnstunnel inbound owns (UDP and TCP).
 const DefaultPort = 53
 
+// Soar profile country values as stored in Settings.SoarCountry.
+// IR exports country "IR" in soarSettings (resolver discovery tuned
+// for Iranian networks); GLOBAL exports an empty country.
+const (
+	SoarCountryIR     = "IR"
+	SoarCountryGlobal = "GLOBAL"
+)
+
+// Soar profile preset values as stored in Settings.SoarPreset. They
+// trade qname/answer size and inflight parallelism for surviving
+// restrictive resolvers: stability is the safe default, performance
+// restores the large-payload values for unrestricted networks.
+const (
+	SoarPresetStability   = "stability"
+	SoarPresetBalanced    = "balanced"
+	SoarPresetPerformance = "performance"
+)
+
 // Settings is the dnstunnel inbound settings JSON stored on the inbound.
 // Clients ride in the same JSON object under "clients" (panel fields
 // plus "dnstunnelRotate"), handled by the service layer.
@@ -78,6 +96,12 @@ type Settings struct {
 	// MaxStreams caps concurrent egress streams per client across
 	// all engines (shared quota pool, shared stream pool).
 	MaxStreams int `json:"maxStreams"`
+	// SoarCountry selects the country exported in Soar profiles:
+	// "IR" (default) or "GLOBAL" (empty country in the profile).
+	SoarCountry string `json:"soarCountry"`
+	// SoarPreset selects the Soar profile tuning preset:
+	// "stability" (default), "balanced" or "performance".
+	SoarPreset string `json:"soarPreset"`
 }
 
 // Engines is a per-engine enable set. Pointer fields distinguish
@@ -152,6 +176,17 @@ func (s Settings) WithDefaults() Settings {
 	if s.MaxStreams == 0 {
 		s.MaxStreams = 64
 	}
+	// Empty means a pre-existing inbound saved before these fields
+	// existed: defaulting here gives it the IR/stability profile on
+	// the next profile export without a panel re-save.
+	s.SoarCountry = strings.ToUpper(strings.TrimSpace(s.SoarCountry))
+	if s.SoarCountry == "" {
+		s.SoarCountry = SoarCountryIR
+	}
+	s.SoarPreset = strings.ToLower(strings.TrimSpace(s.SoarPreset))
+	if s.SoarPreset == "" {
+		s.SoarPreset = SoarPresetStability
+	}
 	return s
 }
 
@@ -199,6 +234,15 @@ func (s Settings) Validate() error {
 	}
 	if s.MaxStreams < 1 || s.MaxStreams > 256 {
 		return errors.New("dnstunnel: maxStreams must be 1-256")
+	}
+	if s.SoarCountry != SoarCountryIR && s.SoarCountry != SoarCountryGlobal {
+		return fmt.Errorf("dnstunnel: soarCountry %q must be %q or %q", s.SoarCountry, SoarCountryIR, SoarCountryGlobal)
+	}
+	switch s.SoarPreset {
+	case SoarPresetStability, SoarPresetBalanced, SoarPresetPerformance:
+	default:
+		return fmt.Errorf("dnstunnel: soarPreset %q must be %q, %q or %q",
+			s.SoarPreset, SoarPresetStability, SoarPresetBalanced, SoarPresetPerformance)
 	}
 	return nil
 }

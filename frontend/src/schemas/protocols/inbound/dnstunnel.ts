@@ -6,6 +6,17 @@ import { z } from 'zod';
 export const DNSTUNNEL_ENGINES = ['soar', 'cotten', 'masterdns'] as const;
 export type DnstunnelEngine = (typeof DNSTUNNEL_ENGINES)[number];
 
+// Soar profile tuning. soarCountry scopes the resolver discovery baked
+// into generated Soar profiles (IR for Iranian networks, GLOBAL
+// otherwise); soarPreset trades stability on strict operators (smaller
+// query names/answers) against speed. Inbounds saved before these fields
+// existed parse to the IR/stability defaults.
+export const DNSTUNNEL_SOAR_COUNTRIES = ['IR', 'GLOBAL'] as const;
+export type DnstunnelSoarCountry = (typeof DNSTUNNEL_SOAR_COUNTRIES)[number];
+
+export const DNSTUNNEL_SOAR_PRESETS = ['stability', 'balanced', 'performance'] as const;
+export type DnstunnelSoarPreset = (typeof DNSTUNNEL_SOAR_PRESETS)[number];
+
 export const DnstunnelEnginesSchema = z.object({
   soar: z.boolean().default(true),
   cotten: z.boolean().default(true),
@@ -57,6 +68,8 @@ export const DnstunnelInboundSettingsSchema = z.object({
   allowPorts: z.array(z.number().int().min(1).max(65535)).default([80, 443]),
   allowPrivate: z.boolean().default(false),
   engines: DnstunnelEnginesSchema.default({ soar: true, cotten: true, masterdns: true }),
+  soarCountry: z.enum(DNSTUNNEL_SOAR_COUNTRIES).default('IR'),
+  soarPreset: z.enum(DNSTUNNEL_SOAR_PRESETS).default('stability'),
   maxSessions: z.number().int().min(0).default(64),
   cottenMaxSessions: z.number().int().min(0).default(64),
   masterdnsMaxSessions: z.number().int().min(0).max(255).default(64),
