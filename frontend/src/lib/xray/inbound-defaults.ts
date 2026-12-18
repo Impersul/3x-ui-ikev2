@@ -5,6 +5,12 @@ import type { AmneziawgInboundSettings } from '@/schemas/protocols/inbound/amnez
 import type { HttpInboundSettings } from '@/schemas/protocols/inbound/http';
 import type { HysteriaClient, HysteriaInboundSettings } from '@/schemas/protocols/inbound/hysteria';
 import {
+  IKEV2_DEFAULT_ESP_PROPOSALS,
+  IKEV2_DEFAULT_IKE_PROPOSALS,
+  type Ikev2Client,
+  type Ikev2InboundSettings,
+} from '@/schemas/protocols/inbound/ikev2';
+import {
   MASQUE_DEFAULT_ADDRESS_POOL,
   type MasqueInboundSettings,
 } from '@/schemas/protocols/inbound/masque';
@@ -154,6 +160,21 @@ export function createDefaultTuicClient(seed: TuicClientSeed = {}): TuicClient {
     uuid,
     id: uuid,
     password: seed.password ?? RandomUtil.randomSeq(10),
+    ...clientBase(seed),
+  };
+}
+
+export interface Ikev2ClientSeed extends ClientBaseSeed {
+  id?: string;
+  password?: string;
+}
+
+// The EAP username lives in the shared client `id` field; a short lowercase
+// token reads better in native VPN settings than a UUID would.
+export function createDefaultIkev2Client(seed: Ikev2ClientSeed = {}): Ikev2Client {
+  return {
+    id: seed.id ?? RandomUtil.randomLowerAndNum(12),
+    password: seed.password ?? RandomUtil.randomLowerAndNum(16),
     ...clientBase(seed),
   };
 }
@@ -343,6 +364,31 @@ export function createDefaultAmneziawgInboundSettings(): AmneziawgInboundSetting
   };
 }
 
+export function createDefaultIkev2InboundSettings(): Ikev2InboundSettings {
+  return {
+    serverAddress: '',
+    listenAddress: '%any',
+    poolCIDR: '10.10.10.0/24',
+    dnsServers: ['1.1.1.1', '8.8.8.8'],
+    eapMethod: 'eap-mschapv2',
+    maxSessionsPerUser: 2,
+    clientMtu: 1400,
+    mssClamp: 1360,
+    ikeProposals: IKEV2_DEFAULT_IKE_PROPOSALS,
+    espProposals: IKEV2_DEFAULT_ESP_PROPOSALS,
+    dpdDelay: '30s',
+    dpdTimeout: '120s',
+    ikeRekeyTime: '4h',
+    childRekeyTime: '1h',
+    fragmentation: true,
+    mobike: true,
+    forceUdpEncap: true,
+    tunnelMode: 'full',
+    splitNetworks: [],
+    clients: [],
+  };
+}
+
 export function createDefaultMasqueInboundSettings(): MasqueInboundSettings {
   return { clients: [], address: [...MASQUE_DEFAULT_ADDRESS_POOL] };
 }
@@ -385,7 +431,8 @@ export type AnyInboundSettings =
   | MtprotoInboundSettings
   | AmneziawgInboundSettings
   | TuicInboundSettings
-  | MasqueInboundSettings;
+  | MasqueInboundSettings
+  | Ikev2InboundSettings;
 
 export function createDefaultInboundSettings(protocol: string): AnyInboundSettings | null {
   switch (protocol) {
@@ -417,6 +464,8 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
       return createDefaultTuicInboundSettings();
     case 'masque':
       return createDefaultMasqueInboundSettings();
+    case 'ikev2':
+      return createDefaultIkev2InboundSettings();
     default:
       return null;
   }

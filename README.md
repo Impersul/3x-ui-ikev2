@@ -24,6 +24,26 @@ Built as an enhanced fork of the original X-UI project, 3X-UI adds broader proto
 > [!IMPORTANT]
 > This project is intended for personal use only. Please do not use it for illegal purposes or in a production environment.
 
+> [!NOTE]
+> This fork adds **strongSwan IKEv2** as a native inbound protocol (EAP-MSCHAPv2
+> username/password clients, auto CA/server certificate, per-client iOS
+> `.mobileconfig` profile, traffic/expiry enforcement, service controls in the
+> Protocol tab). Upstream: [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui).
+
+## Quick start (with IKEv2)
+
+```bash
+XUI_INSTALL_STRONGSWAN=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+```
+
+This installs the panel and strongSwan, enables IP forwarding, and opens
+UDP 500/4500 in UFW when UFW is active (also open them in your cloud
+firewall). Then in the panel: **Inbounds -> Add -> protocol `ikev2`**,
+port 4500, set the server address to your domain, add a client, and download
+the client's `.mobileconfig` from the client info dialog for native iOS VPN.
+Only one enabled IKEv2 inbound per server. You can also install/repair
+strongSwan later from the `x-ui` menu, item **30**.
+
 ## Features
 
 - **Multi-protocol inbounds** — VLESS, VMess, Trojan, Shadowsocks, WireGuard, AmneziaWG, TUIC v5, Hysteria2, MTProto, HTTP, SOCKS (Mixed), Dokodemo-door / Tunnel, and TUN.

@@ -799,6 +799,7 @@ func (s *ClientService) createBatchedNonTunnel(inboundSvc *InboundService, clien
 				out.needRestart = true
 			} else if wp.inbound.Protocol == model.MTProto {
 				inboundSvc.applyLocalMtproto(wp.inbound.Id)
+				inboundSvc.applyLocalIkev2(wp.inbound.Id)
 			} else if wp.inbound.Protocol == model.TUIC {
 				inboundSvc.applyLocalTuic(wp.inbound.Id)
 			} else if wp.client.Enable {
@@ -1116,6 +1117,13 @@ func (s *ClientService) fillProtocolDefaultsAgainstExisting(c *model.Client, ib 
 	case model.MTProto:
 		if c.Secret == "" {
 			c.Secret = model.GenerateFakeTLSSecret(mtprotoDomainFromSettings(ib.Settings))
+		}
+	case model.IKEv2:
+		if c.ID == "" {
+			c.ID = random.NumLower(12)
+		}
+		if c.Password == "" {
+			c.Password = random.NumLower(24)
 		}
 	case model.TUIC:
 		if err := tuic.ValidateRelayEmail(c.Email); err != nil {
@@ -1989,6 +1997,7 @@ func (s *ClientService) updateBatchedNonTunnel(
 			out.needRestart = true
 		} else if wp.inbound.Protocol == model.MTProto {
 			inboundSvc.applyLocalMtproto(wp.inbound.Id)
+			inboundSvc.applyLocalIkev2(wp.inbound.Id)
 		} else if wp.inbound.Protocol == model.TUIC {
 			inboundSvc.applyLocalTuic(wp.inbound.Id)
 		} else {
@@ -2593,6 +2602,7 @@ func (s *ClientService) attachBatchedNonTunnel(inboundSvc *InboundService, clien
 				out.needRestart = true
 			} else if wp.inbound.Protocol == model.MTProto {
 				inboundSvc.applyLocalMtproto(wp.inbound.Id)
+				inboundSvc.applyLocalIkev2(wp.inbound.Id)
 			} else if wp.inbound.Protocol == model.TUIC {
 				inboundSvc.applyLocalTuic(wp.inbound.Id)
 			} else if wp.client.Enable && trafficEnabled {

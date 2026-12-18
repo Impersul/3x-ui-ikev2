@@ -4484,7 +4484,8 @@ export const SCHEMAS: Record<string, unknown> = {
           "mtproto",
           "amneziawg",
           "tuic",
-          "masque"
+          "masque",
+          "ikev2"
         ],
         "example": "vless",
         "type": "string"

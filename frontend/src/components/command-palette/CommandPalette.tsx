@@ -74,6 +74,8 @@ export const PALETTE_KEYWORDS: Record<string, string[]> = {
     'wireguard',
     'hysteria',
     'masque',
+    'ikev2',
+    'strongswan',
   ],
   '/clients': ['clients', 'users', 'sub', 'traffic', 'quota'],
   '/groups': ['groups', 'tags', 'batch'],

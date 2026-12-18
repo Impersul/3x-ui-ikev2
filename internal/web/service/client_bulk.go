@@ -545,6 +545,7 @@ func (s *ClientService) bulkAttachBatchedNonTunnel(
 				out.needRestart = true
 			} else if ap.inbound.Protocol == model.MTProto {
 				inboundSvc.applyLocalMtproto(ap.inbound.Id)
+				inboundSvc.applyLocalIkev2(ap.inbound.Id)
 			} else if ap.inbound.Protocol == model.TUIC {
 				inboundSvc.applyLocalTuic(ap.inbound.Id)
 			} else {
@@ -1391,6 +1392,7 @@ func (s *ClientService) bulkAdjustInboundClients(
 		res.disabledDepleted = previouslyDepleted
 		if adTagChanged && oldInbound.Protocol == model.MTProto && oldInbound.NodeID == nil {
 			inboundSvc.applyLocalMtproto(oldInbound.Id)
+			inboundSvc.applyLocalIkev2(oldInbound.Id)
 		}
 		if oldInbound.NodeID != nil && !flowChanged && len(foundEmails) <= nodeBulkPushThreshold {
 			rt, push, _, perr := inboundSvc.nodePushPlan(oldInbound)
@@ -2237,6 +2239,7 @@ func (s *ClientService) bulkCreate(inboundSvc *InboundService, payloads []Client
 					switch wp.inbound.Protocol {
 					case model.MTProto:
 						inboundSvc.applyLocalMtproto(wp.inbound.Id)
+						inboundSvc.applyLocalIkev2(wp.inbound.Id)
 					case model.AmneziaWG:
 						inboundSvc.applyLocalAmneziaWG(wp.inbound.Id)
 					case model.TUIC:
@@ -2977,6 +2980,7 @@ func (s *ClientService) bulkSetEnableBatchedLocal(
 			switch ep.inbound.Protocol {
 			case model.MTProto:
 				inboundSvc.applyLocalMtproto(ep.inbound.Id)
+				inboundSvc.applyLocalIkev2(ep.inbound.Id)
 			case model.AmneziaWG:
 				inboundSvc.applyLocalAmneziaWG(ep.inbound.Id)
 			case model.TUIC:
@@ -3049,6 +3053,7 @@ func applyBulkSidecar(inboundSvc *InboundService, inboundId int, protocol model.
 	switch protocol {
 	case model.MTProto:
 		inboundSvc.applyLocalMtproto(inboundId)
+		inboundSvc.applyLocalIkev2(inboundId)
 	case model.AmneziaWG:
 		inboundSvc.applyLocalAmneziaWG(inboundId)
 	case model.TUIC:

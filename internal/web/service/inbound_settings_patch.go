@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/strongswan"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/random"
 )
@@ -1273,6 +1274,15 @@ func validateClientProtocolCredentials(protocol model.Protocol, client model.Cli
 		}
 		if client.AdTag != "" && !model.ValidMtprotoAdTag(client.AdTag) {
 			return common.NewError("mtproto client ad tag must be 32 hex characters")
+		}
+	case model.IKEv2:
+		if client.Password == "" {
+			return common.NewError("ikev2 client requires a password")
+		}
+		if err := strongswan.ValidateClient(strongswan.Client{
+			Username: client.ID, Password: client.Password, Email: client.Email,
+		}); err != nil {
+			return err
 		}
 	case model.TUIC:
 		if client.ID == "" {

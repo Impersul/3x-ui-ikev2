@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 
 import { ClipboardManager, FileManager, HttpUtil, IntlUtil, SizeFormatter } from '@/utils';
+import { withBasePath } from '@/api/http-init';
 import { formatInboundLabel, formatTunnelConfigMeta } from '@/lib/inbounds/label';
 import { normalizeClientIps, type ClientIpInfo } from '@/lib/clients/ip-log';
 import { useDatepicker } from '@/hooks/useDatepicker';
@@ -49,6 +50,7 @@ const INBOUND_PROTOCOL_COLORS: Record<string, string> = {
   mixed: 'lime',
   tunnel: 'orange',
   tuic: 'orange',
+  ikev2: 'green',
 };
 
 const INBOUND_CHIP_LIMIT = 1;
@@ -140,6 +142,7 @@ export default function ClientInfoModal({
   const [downloadingFormat, setDownloadingFormat] = useState<
     keyof typeof SUBSCRIPTION_DOWNLOAD_NAMES | null
   >(null);
+  const [downloadingProfileId, setDownloadingProfileId] = useState<number | null>(null);
 
   // Clearing on close happens during render; the effect owns only the fetch.
   const openSubId = open ? (client?.subId ?? '') : null;
@@ -209,6 +212,34 @@ export default function ClientInfoModal({
       true,
     );
   }, [client, wgInbounds, wireguardDevices.data, tunnelAllowedIPs, subSettings.publicHost, hosts]);
+
+  const ikev2Inbounds = useMemo(
+    () =>
+      (client?.inboundIds || [])
+        .map((id) => inboundsById?.[id])
+        .filter((ib): ib is InboundOption => ib?.protocol === 'ikev2'),
+    [client, inboundsById],
+  );
+
+  async function downloadIkev2Profile(inboundId: number) {
+    if (!client?.email || downloadingProfileId !== null) return;
+    setDownloadingProfileId(inboundId);
+    try {
+      const response = await fetch(
+        withBasePath(
+          `/panel/api/inbounds/ikev2Profile/${inboundId}/${encodeURIComponent(client.email)}`,
+        ),
+        { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } },
+      );
+      if (!response.ok) throw new Error('IKEv2 profile download failed');
+      const content = await response.text();
+      FileManager.downloadTextFile(content, `${client.email}.mobileconfig`);
+    } catch (_) {
+      messageApi.error(t('pages.clients.ikev2ProfileFailed'));
+    } finally {
+      setDownloadingProfileId(null);
+    }
+  }
 
   const awgInbounds = useMemo(
     () => findAmneziaWGInbounds(client, inboundsById),
@@ -829,6 +860,28 @@ export default function ClientInfoModal({
                 clientEmail={client.email}
                 configs={wgConfigs}
               />
+            )}
+
+            {ikev2Inbounds.length > 0 && client && (
+              <>
+                <Divider>{t('pages.clients.ikev2Profile')}</Divider>
+                <p style={{ marginTop: 0 }}>{t('pages.clients.ikev2ProfileHint')}</p>
+                {ikev2Inbounds.map((ib) => (
+                  <div key={`ikev2-${ib.id}`} style={{ marginBottom: 8 }}>
+                    <Button
+                      icon={<DownloadOutlined aria-hidden />}
+                      loading={downloadingProfileId === ib.id}
+                      disabled={downloadingProfileId !== null}
+                      onClick={() => void downloadIkev2Profile(ib.id)}
+                    >
+                      {t('pages.clients.ikev2DownloadProfile')}
+                      {ikev2Inbounds.length > 1
+                        ? ` — ${formatInboundLabel(ib.tag, ib.remark)}`
+                        : ''}
+                    </Button>
+                  </div>
+                ))}
+              </>
             )}
 
             {awgConfigs.length > 0 && client && (

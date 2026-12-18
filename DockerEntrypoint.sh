@@ -78,5 +78,19 @@ if [ -f /root/.acme.sh/acme.sh ]; then
     crond
 fi
 
+# Start strongSwan (IKEv2) when enabled; the panel writes the swanctl
+# fragment/certs and reloads the daemon. Needs NET_ADMIN + UDP 500/4500
+# published (see docker-compose.yml) and ip_forward sysctl.
+if [ "$XUI_ENABLE_IKEV2" = "true" ]; then
+    mkdir -p /etc/swanctl/conf.d /etc/swanctl/x509 /etc/swanctl/x509ca /etc/swanctl/private
+    if command -v ipsec >/dev/null 2>&1; then
+        ipsec start
+    elif command -v charon >/dev/null 2>&1; then
+        charon &
+    else
+        echo "XUI_ENABLE_IKEV2=true but strongSwan is not installed in this image" >&2
+    fi
+fi
+
 # Run x-ui
 exec /app/x-ui

@@ -4510,7 +4510,8 @@
               "mtproto",
               "amneziawg",
               "tuic",
-              "masque"
+              "masque",
+              "ikev2"
             ],
             "example": "vless",
             "type": "string"
@@ -9185,6 +9186,152 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/ikev2Status": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "strongSwan daemon status for IKEv2 inbounds: whether strongSwan is installed, its version, whether the service unit is active, and the current client/session counts. error carries the probe failure when the daemon cannot be queried.",
+        "operationId": "get_panel_api_inbounds_ikev2Status",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "object",
+                      "properties": {
+                        "installed": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "serviceActive": {
+                          "type": "boolean"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "sessions": {
+                          "type": "integer"
+                        },
+                        "clients": {
+                          "type": "integer"
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/ikev2Service/{action}": {
+      "post": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Control the host strongSwan service for IKEv2 inbounds: start, stop, restart, or reload (regenerate the swanctl config from the saved inbound/clients and load it without dropping the daemon).",
+        "operationId": "post_panel_api_inbounds_ikev2Service_action",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart",
+                "reload"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/ikev2Profile/{id}/{email}": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Download the native Apple .mobileconfig profile for one client of an IKEv2 inbound. The profile embeds the panel CA and the client EAP username/password, so treat it like a config link.",
+        "operationId": "get_panel_api_inbounds_ikev2Profile_id_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "IKEv2 inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email on that inbound.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Apple configuration profile (.mobileconfig).",
+            "content": {
+              "application/x-apple-aspen-config": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such IKEv2 inbound or client."
           }
         }
       }

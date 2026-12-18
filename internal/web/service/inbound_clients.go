@@ -14,6 +14,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/random"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 
 	"gorm.io/gorm"
@@ -265,6 +266,9 @@ func (s *InboundService) buildTargetClientFromSource(source model.Client, target
 	case model.TUIC:
 		target.ID = uuid.NewString()
 		target.Password = s.generateRandomCredential(targetProtocol)
+	case model.IKEv2:
+		target.ID = random.NumLower(12)
+		target.Password = random.NumLower(24)
 	default:
 		target.ID = s.generateRandomCredential(targetProtocol)
 	}

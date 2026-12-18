@@ -772,7 +772,7 @@ before_show_menu() {
 }
 
 install() {
-    bash <(curl -Ls https://raw.githubusercontent.com/MHSanaei/3x-ui/main/install.sh)
+    bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
     if [[ $? == 0 ]]; then
         if [[ $# == 0 ]]; then
             start
@@ -791,7 +791,7 @@ update() {
         fi
         return 0
     fi
-    bash <(curl -Ls https://raw.githubusercontent.com/MHSanaei/3x-ui/main/update.sh)
+    bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/update.sh)
     if [[ $? == 0 ]]; then
         LOGI "Update is complete, Panel has automatically restarted "
         before_show_menu
@@ -809,7 +809,7 @@ update_dev() {
     fi
     # XUI_UPDATE_TAG tells update.sh to install the dev-latest pre-release
     # instead of the latest stable tag.
-    XUI_UPDATE_TAG="dev-latest" bash <(curl -Ls https://raw.githubusercontent.com/MHSanaei/3x-ui/main/update.sh)
+    XUI_UPDATE_TAG="dev-latest" bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/update.sh)
     if [[ $? == 0 ]]; then
         LOGI "Dev update is complete, Panel has automatically restarted "
         before_show_menu
@@ -856,11 +856,11 @@ replace_xui_script() {
 installed_script_url() {
     local ver
     ver=$("${xui_folder}/x-ui" -v 2> /dev/null | tr -d '[:space:]')
-    if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && curl -fsIL -o /dev/null "https://raw.githubusercontent.com/MHSanaei/3x-ui/v${ver}/x-ui.sh"; then
-        echo "https://raw.githubusercontent.com/MHSanaei/3x-ui/v${ver}/x-ui.sh"
+    if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && curl -fsIL -o /dev/null "https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/v${ver}/x-ui.sh"; then
+        echo "https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/v${ver}/x-ui.sh"
     else
         echo -e "${yellow}No x-ui.sh published for the installed version (${ver:-unknown}), using main${plain}" >&2
-        echo "https://raw.githubusercontent.com/MHSanaei/3x-ui/main/x-ui.sh"
+        echo "https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/x-ui.sh"
     fi
 }
 
@@ -953,6 +953,8 @@ uninstall() {
     if [[ -r "$db_env_file" ]] && grep -q '^XUI_DB_TYPE=postgres' "$db_env_file"; then
         panel_used_postgres="true"
     fi
+
+    remove_ikev2_host_config
 
     rm /etc/x-ui/ -rf
     rm ${xui_folder}/ -rf
@@ -1726,6 +1728,7 @@ show_status() {
     esac
     show_xray_status
     show_mtproto_status
+    show_strongswan_status
 }
 
 show_enable_status() {
@@ -1784,6 +1787,211 @@ show_mtproto_status() {
             echo -e "mtproto inbound ${id} (${bind}): ${red}Not Running${plain}"
         fi
     done
+}
+
+# --- IKEv2 (strongSwan) host setup -------------------------------------------
+# The panel generates /etc/swanctl/conf.d/x-ui-ikev2.conf and drives the
+# daemon; this menu only owns the host side: package, service, forwarding,
+# and the UDP 500/4500 firewall openings.
+
+strongswan_installed() {
+    command -v swanctl > /dev/null 2>&1
+}
+
+strongswan_unit() {
+    if systemctl cat strongswan > /dev/null 2>&1; then
+        echo "strongswan"
+    elif systemctl cat ipsec > /dev/null 2>&1; then
+        echo "ipsec"
+    else
+        echo "strongswan"
+    fi
+}
+
+strongswan_service() {
+    local action="$1" unit
+    if [[ $release == "alpine" ]]; then
+        case "$action" in
+            enable) rc-update add strongswan default ;;
+            disable) rc-update del strongswan default ;;
+            *) rc-service strongswan "$action" ;;
+        esac
+        return $?
+    fi
+    unit=$(strongswan_unit)
+    systemctl "$action" "$unit"
+}
+
+install_strongswan_packages() {
+    case "${release}" in
+        ubuntu | debian | armbian)
+            apt-get update
+            # libcharon-extra-plugins carries eap-mschapv2 on Debian/Ubuntu.
+            apt-get install -y strongswan libcharon-extra-plugins
+            ;;
+        fedora | amzn | virtuozzo | rhel | almalinux | rocky | ol)
+            if [[ "${release}" != "fedora" ]] && ! dnf repolist enabled 2> /dev/null | grep -qiw epel; then
+                dnf install -y epel-release \
+                    || dnf install -y "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm" \
+                    || echo -e "${yellow}Could not enable the EPEL repository; strongSwan is only available from EPEL on this distro.${plain}"
+            fi
+            dnf makecache -y && dnf -y install strongswan
+            ;;
+        centos)
+            if [[ "${VERSION_ID}" =~ ^7 ]]; then
+                yum makecache -y && yum install epel-release -y
+                yum -y install strongswan
+            else
+                if ! dnf repolist enabled 2> /dev/null | grep -qiw epel; then
+                    dnf install -y epel-release \
+                        || dnf install -y "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm" \
+                        || echo -e "${yellow}Could not enable the EPEL repository; strongSwan is only available from EPEL on this distro.${plain}"
+                fi
+                dnf makecache -y && dnf -y install strongswan
+            fi
+            ;;
+        arch | manjaro | parch)
+            pacman -Sy --noconfirm strongswan
+            ;;
+        alpine)
+            apk add strongswan
+            ;;
+        opensuse-*)
+            zypper --non-interactive install strongswan
+            ;;
+        *)
+            echo -e "${red}Unsupported operating system. Please install strongSwan manually.${plain}\n"
+            return 1
+            ;;
+    esac
+    strongswan_installed
+}
+
+ikev2_enable_forwarding() {
+    if [ -d "/etc/sysctl.d/" ]; then
+        echo "net.ipv4.ip_forward = 1" > "/etc/sysctl.d/99-x-ui-ikev2.conf" || return 1
+        # Apply only our file, like enable_bbr (see issue #5160).
+        sysctl -p /etc/sysctl.d/99-x-ui-ikev2.conf > /dev/null 2>&1
+    else
+        sysctl -w net.ipv4.ip_forward=1 > /dev/null 2>&1
+    fi
+    [[ $(sysctl -n net.ipv4.ip_forward 2> /dev/null) == "1" ]]
+}
+
+ikev2_ufw_open() {
+    # Only touch UFW when it is already the host firewall; never install it.
+    command -v ufw > /dev/null 2>&1 || return 0
+    if ufw status 2> /dev/null | grep -q "Status: active"; then
+        ufw allow 500/udp > /dev/null
+        ufw allow 4500/udp > /dev/null
+        echo -e "${green}UFW: opened 500/udp and 4500/udp for IKEv2.${plain}"
+    else
+        echo -e "${yellow}UFW is present but inactive; open 500/udp and 4500/udp in your firewall for IKEv2.${plain}"
+    fi
+}
+
+ikev2_ufw_close() {
+    command -v ufw > /dev/null 2>&1 || return 0
+    ufw --force delete allow 500/udp > /dev/null 2>&1
+    ufw --force delete allow 4500/udp > /dev/null 2>&1
+    return 0
+}
+
+setup_strongswan_for_lifecycle() {
+    if ! strongswan_installed; then
+        echo -e "${green}strongSwan is not installed. Installing now...!${plain}\n"
+        if ! install_strongswan_packages; then
+            echo -e "${red}strongSwan installation failed.${plain}\n"
+            return 1
+        fi
+        echo -e "${green}strongSwan installed successfully!${plain}\n"
+    else
+        echo -e "${yellow}strongSwan is already installed.${plain}\n"
+    fi
+    mkdir -p /etc/swanctl/conf.d /etc/swanctl/x509 /etc/swanctl/x509ca /etc/swanctl/private || return 1
+    ikev2_enable_forwarding || echo -e "${yellow}Could not enable IPv4 forwarding; IKEv2 clients will have no internet until net.ipv4.ip_forward=1.${plain}"
+    ikev2_ufw_open
+    strongswan_service enable > /dev/null 2>&1
+    if ! strongswan_service restart > /dev/null 2>&1 && ! strongswan_service start > /dev/null 2>&1; then
+        echo -e "${red}strongSwan service failed to start.${plain}\n"
+        return 1
+    fi
+    swanctl --load-all > /dev/null 2>&1
+    echo -e "${green}IKEv2 (strongSwan) host setup finished. Create an ikev2 inbound in the panel.${plain}\n"
+    return 0
+}
+
+strongswan_status() {
+    if ! strongswan_installed; then
+        echo -e "strongSwan state: ${red}Not Installed${plain} (menu 30 installs it)"
+        return 1
+    fi
+    local version sessions
+    version=$(swanctl --version 2> /dev/null | head -1)
+    sessions=$(swanctl --list-sas 2> /dev/null | grep -c "ESTABLISHED" || true)
+    if [[ $release == "alpine" ]]; then
+        if rc-service strongswan status > /dev/null 2>&1; then
+            echo -e "strongSwan state: ${green}Running${plain} (${version}, sessions: ${sessions})"
+        else
+            echo -e "strongSwan state: ${red}Not Running${plain} (${version})"
+        fi
+    elif systemctl is-active --quiet "$(strongswan_unit)"; then
+        echo -e "strongSwan state: ${green}Running${plain} (${version}, sessions: ${sessions})"
+    else
+        echo -e "strongSwan state: ${red}Not Running${plain} (${version})"
+    fi
+}
+
+# Silent when strongSwan is absent, like show_mtproto_status.
+show_strongswan_status() {
+    strongswan_installed || return
+    strongswan_status
+}
+
+remove_ikev2_host_config() {
+    strongswan_service stop > /dev/null 2>&1
+    strongswan_service disable > /dev/null 2>&1
+    rm -f /etc/sysctl.d/99-x-ui-ikev2.conf /etc/swanctl/conf.d/x-ui-ikev2.conf
+    ikev2_ufw_close
+    echo -e "${green}IKEv2 host config removed (strongSwan package left installed).${plain}"
+}
+
+strongswan_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Repair strongSwan (IKEv2)"
+    echo -e "${green}\t2.${plain} Service Status"
+    echo -e "${green}\t3.${plain} Service Restart"
+    echo -e "${green}\t4.${plain} Remove IKEv2 Host Config (keeps package)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0)
+            show_menu
+            ;;
+        1)
+            setup_strongswan_for_lifecycle
+            strongswan_menu
+            ;;
+        2)
+            strongswan_status
+            strongswan_menu
+            ;;
+        3)
+            strongswan_service restart && swanctl --load-all > /dev/null 2>&1
+            strongswan_status
+            strongswan_menu
+            ;;
+        4)
+            confirm "Remove IKEv2 host config and stop strongSwan?" "n"
+            if [[ $? == 0 ]]; then
+                remove_ikev2_host_config
+            fi
+            strongswan_menu
+            ;;
+        *)
+            echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
+            strongswan_menu
+            ;;
+    esac
 }
 
 firewall_menu() {
@@ -4494,10 +4702,11 @@ show_menu() {
 │  ${green}27.${plain} Update Geo Files                         │
 │  ${green}28.${plain} Speedtest by Ookla                       │
 │  ${green}29.${plain} Librespeed                               │
+│  ${green}30.${plain} IKEv2 (strongSwan)                       │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-29]: " num
+    echo && read -rp "Please enter your selection [0-30]: " num
 
     case "${num}" in
         0)
@@ -4590,8 +4799,11 @@ show_menu() {
         29)
             run_librespeed
             ;;
+        30)
+            strongswan_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-29]"
+            LOGE "Please enter the correct number [0-30]"
             ;;
     esac
 }
@@ -4630,6 +4842,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-fail2ban")
             setup_fail2ban_for_lifecycle "${2:-update}"
+            ;;
+        "setup-strongswan")
+            setup_strongswan_for_lifecycle "${2:-update}"
             ;;
         "update")
             check_install 0 && update 0

@@ -441,6 +441,56 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/inbounds/ikev2Status',
+        summary:
+          'strongSwan daemon status for IKEv2 inbounds: whether strongSwan is installed, its version, whether the service unit is active, and the current client/session counts. error carries the probe failure when the daemon cannot be queried.',
+        responseObjectSchema: {
+          type: 'object',
+          properties: {
+            installed: { type: 'boolean' },
+            version: { type: 'string' },
+            serviceActive: { type: 'boolean' },
+            unit: { type: 'string' },
+            sessions: { type: 'integer' },
+            clients: { type: 'integer' },
+            error: { type: 'string' },
+          },
+        },
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbounds/ikev2Service/:action',
+        summary:
+          'Control the host strongSwan service for IKEv2 inbounds: start, stop, restart, or reload (regenerate the swanctl config from the saved inbound/clients and load it without dropping the daemon).',
+        params: [
+          {
+            name: 'action',
+            in: 'path',
+            type: 'string',
+            enum: ['start', 'stop', 'restart', 'reload'],
+            desc: 'Service action.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/inbounds/ikev2Profile/:id/:email',
+        summary:
+          'Download the native Apple .mobileconfig profile for one client of an IKEv2 inbound. The profile embeds the panel CA and the client EAP username/password, so treat it like a config link.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'IKEv2 inbound ID.' },
+          { name: 'email', in: 'path', type: 'string', desc: 'Client email on that inbound.' },
+        ],
+        responses: {
+          '200': {
+            description: 'Apple configuration profile (.mobileconfig).',
+            content: { 'application/x-apple-aspen-config': { schema: { type: 'string' } } },
+          },
+          '404': { description: 'No such IKEv2 inbound or client.' },
+        },
+      },
+      {
+        method: 'GET',
         path: '/panel/api/inbounds/allLinks',
         responseObjectSchema: { type: 'array', nullable: true, items: { type: 'string' } },
         summary:

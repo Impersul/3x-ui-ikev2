@@ -1,0 +1,35 @@
+{
+  "protocol": "ikev2",
+  "settings": {
+    "childRekeyTime": "1h",
+    "clientMtu": 1400,
+    "clients": [
+      {
+        "email": "ikev2-user",
+        "enable": true,
+        "id": "ikev2user123",
+        "password": "ikev2password123"
+      }
+    ],
+    "dnsServers": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ],
+    "dpdDelay": "30s",
+    "dpdTimeout": "120s",
+    "eapMethod": "eap-mschapv2",
+    "espProposals": "aes256gcm16-ecp384,aes128gcm16-curve25519,chacha20poly1305-curve25519,aes256-sha256-modp2048,aes128-sha256",
+    "forceUdpEncap": true,
+    "fragmentation": true,
+    "ikeProposals": "aes256gcm16-prfsha384-ecp384,aes128gcm16-prfsha256-curve25519,chacha20poly1305-prfsha256-curve25519,aes256-sha256-modp2048,aes128-sha256-modp2048",
+    "ikeRekeyTime": "4h",
+    "listenAddress": "%any",
+    "maxSessionsPerUser": 2,
+    "mobike": true,
+    "mssClamp": 1360,
+    "poolCIDR": "10.10.10.0/24",
+    "serverAddress": "vpn.example.com",
+    "splitNetworks": [],
+    "tunnelMode": "full"
+  }
+}

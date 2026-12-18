@@ -77,6 +77,7 @@ import {
   MasqueStreamFields,
   MixedFields,
   MtprotoFields,
+  Ikev2Fields,
   ShadowsocksFields,
   TuicFields,
   TunFields,
@@ -315,7 +316,8 @@ export default function InboundFormModal({
     protocol !== Protocols.MASQUE &&
     protocol !== Protocols.WIREGUARD &&
     protocol !== Protocols.TUNNEL &&
-    protocol !== Protocols.TUIC;
+    protocol !== Protocols.TUIC &&
+    protocol !== Protocols.IKEV2;
 
   const wPort = useWatch({ control, name: 'port' });
   const wListen = (useWatch({ control, name: 'listen' }) ?? '') as string;
@@ -541,7 +543,7 @@ export default function InboundFormModal({
     if (!open) return;
     if (!protocol) return;
     const current = getV('shareAddrStrategy') as InboundFormValues['shareAddrStrategy'] | undefined;
-    if (protocol === Protocols.MTPROTO) {
+    if (protocol === Protocols.MTPROTO || protocol === Protocols.IKEV2) {
       if (current !== 'listen') setV('shareAddrStrategy', 'listen');
       if (getV('shareAddr')) setV('shareAddr', '');
       return;
@@ -596,6 +598,11 @@ export default function InboundFormModal({
           masqueSettings: { path: MASQUE_DEFAULT_PATH },
           tlsSettings: createMasqueTlsSettingsWithDefaultCert(),
         });
+      } else if (next === Protocols.IKEV2) {
+        // strongSwan owns UDP 500/4500 outside Xray: no stream settings, and
+        // the NAT-T port is the one clients dial.
+        setV('streamSettings', { security: 'none' });
+        setV('port', 4500);
       } else if (next === Protocols.WIREGUARD || next === Protocols.TUNNEL) {
         setV('streamSettings', { security: 'none' });
       } else {
@@ -758,7 +765,7 @@ export default function InboundFormModal({
         <Input placeholder={t('pages.inbounds.monitorDesc')} />
       </FormField>
 
-      {protocol !== Protocols.MTPROTO && (
+      {protocol !== Protocols.MTPROTO && protocol !== Protocols.IKEV2 && (
         <>
           <FormField
             name="shareAddrStrategy"
@@ -940,6 +947,8 @@ export default function InboundFormModal({
       {protocol === Protocols.MIXED && <MixedFields mixedUdpOn={mixedUdpOn} />}
 
       {protocol === Protocols.MTPROTO && <MtprotoFields />}
+
+      {protocol === Protocols.IKEV2 && <Ikev2Fields />}
 
       {protocol === Protocols.SHADOWSOCKS && <ShadowsocksFields isSSWith2022={isSSWith2022} />}
 
@@ -1333,6 +1342,7 @@ export default function InboundFormModal({
                     Protocols.AMNEZIAWG,
                     Protocols.TUIC,
                     Protocols.MASQUE,
+                    Protocols.IKEV2,
                   ] as string[]
                 ).includes(protocol) ||
                 isFallbackHost ||

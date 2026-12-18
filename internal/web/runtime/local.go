@@ -19,6 +19,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/mtproto"
+	"github.com/mhsanaei/3x-ui/v3/internal/strongswan"
 	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
@@ -220,7 +221,17 @@ func (l *Local) ClientCredentialEpoch() [5]uint64 {
 	}
 }
 
-func (l *Local) AddInbound(_ context.Context, ib *model.Inbound) error {
+func (l *Local) AddInbound(ctx context.Context, ib *model.Inbound) error {
+	if ib.Protocol == model.IKEv2 {
+		if !ib.Enable {
+			return nil
+		}
+		inst, ok := strongswan.InstanceFromInbound(ib)
+		if !ok {
+			return strongswan.GetManager().Reconcile(ctx, nil)
+		}
+		return strongswan.GetManager().Reconcile(ctx, &inst)
+	}
 	if ib.Protocol == model.MTProto {
 		inst, ok := mtproto.InstanceFromInbound(ib)
 		if !ok {
@@ -315,7 +326,16 @@ func (l *Local) PrepareAddInbound(ib *model.Inbound) (func() error, error) {
 	}, nil
 }
 
-func (l *Local) DelInbound(_ context.Context, ib *model.Inbound) error {
+func (l *Local) DelInbound(ctx context.Context, ib *model.Inbound) error {
+	if ib.Protocol == model.IKEv2 {
+		// Del also runs on disable-toggle (Enable already false) and on
+		// deleting a disabled second inbound; only drop the singleton
+		// config when it belongs to this inbound (or is unknown).
+		if desiredID := strongswan.GetManager().DesiredInboundID(); desiredID != 0 && desiredID != ib.Id {
+			return nil
+		}
+		return strongswan.GetManager().Reconcile(ctx, nil)
+	}
 	if ib.Protocol == model.MTProto {
 		mtproto.GetManager().Remove(ib.Id)
 		return nil
@@ -367,6 +387,9 @@ func (l *Local) DelInbound(_ context.Context, ib *model.Inbound) error {
 }
 
 func (l *Local) UpdateInbound(ctx context.Context, oldIb, newIb *model.Inbound) error {
+	if oldIb.Protocol == model.IKEv2 || newIb.Protocol == model.IKEv2 {
+		return l.updateIkev2Inbound(ctx, oldIb, newIb)
+	}
 	if oldIb.Protocol == model.MTProto || newIb.Protocol == model.MTProto {
 		return l.updateMtprotoInbound(ctx, oldIb, newIb)
 	}
@@ -386,6 +409,36 @@ func (l *Local) UpdateInbound(ctx context.Context, oldIb, newIb *model.Inbound) 
 	}
 	_ = l.DelInbound(ctx, oldIb)
 	return add()
+}
+
+// updateIkev2Inbound reconciles the singleton strongSwan config; a disabled
+// second ikev2 inbound must not tear down the enabled one's config.
+func (l *Local) updateIkev2Inbound(ctx context.Context, oldIb, newIb *model.Inbound) error {
+	if oldIb.Protocol == model.IKEv2 && newIb.Protocol != model.IKEv2 {
+		if oldIb.Enable {
+			if err := strongswan.GetManager().Reconcile(ctx, nil); err != nil {
+				return err
+			}
+		}
+		if !newIb.Enable {
+			return nil
+		}
+		return l.AddInbound(ctx, newIb)
+	}
+	if oldIb.Protocol != model.IKEv2 {
+		_ = l.DelInbound(ctx, oldIb)
+	}
+	if !newIb.Enable {
+		if oldIb.Enable {
+			return strongswan.GetManager().Reconcile(ctx, nil)
+		}
+		return nil
+	}
+	inst, ok := strongswan.InstanceFromInbound(newIb)
+	if !ok {
+		return strongswan.GetManager().Reconcile(ctx, nil)
+	}
+	return strongswan.GetManager().Reconcile(ctx, &inst)
 }
 
 // updateMtprotoInbound applies an inbound update without the Del+Add sequence
@@ -543,7 +596,7 @@ func (l *Local) AddUser(_ context.Context, ib *model.Inbound, userMap map[string
 		}
 		return nil
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 {
 		return nil
 	}
 	return l.withUserAPI(func(api *xray.XrayAPI, target userMutationTarget) error {
@@ -601,7 +654,7 @@ func (l *Local) AddUsers(ctx context.Context, ib *model.Inbound, ops []UserAddOp
 		}
 		return errs
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 {
 		return errs
 	}
 	if ib.Protocol == model.WireGuard {
@@ -634,7 +687,7 @@ func (l *Local) RemoveUser(_ context.Context, ib *model.Inbound, email string) e
 		}
 		return nil
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 {
 		return nil
 	}
 	return l.withUserAPI(func(api *xray.XrayAPI, target userMutationTarget) error {
@@ -677,7 +730,7 @@ func (l *Local) RemoveUsers(ctx context.Context, ib *model.Inbound, emails []str
 		}
 		return errs
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 {
 		return errs
 	}
 	if ib.Protocol == model.WireGuard {
@@ -760,7 +813,7 @@ func (l *Local) RemoveBoundVLESSRemnants(ctx context.Context, email, id string, 
 
 // VerifyClientAbsent checks the target against runtime credential inventories.
 func (l *Local) VerifyClientAbsent(ctx context.Context, email string) (bool, error) {
-	if tuic.GetManager().HasClient(email) || amneziawgnet.GetManager().HasClient(email) {
+	if tuic.GetManager().HasClient(email) || amneziawgnet.GetManager().HasClient(email) || strongswan.GetManager().HasClient(email) {
 		return false, nil
 	}
 	if present, known := mtproto.GetManager().ClientPresence(email); !known {
