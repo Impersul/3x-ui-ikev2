@@ -2488,6 +2488,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "dnstunnelRotate": {
+            "type": "integer"
+          },
           "email": {
             "description": "Client email identifier",
             "type": "string"
@@ -2495,6 +2498,21 @@
           "enable": {
             "description": "Whether the client is enabled",
             "type": "boolean"
+          },
+          "engines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DnstunnelEngines"
+              },
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true,
+                "type": "object"
+              }
+            ],
+            "description": "DnstunnelEngines selects which DNS-tunnel engines this client may use\non a dnstunnel inbound; nil means all engines. DnstunnelRotate is the\nprofile rotation counter: bumping it revokes all engine profiles."
           },
           "expiryTime": {
             "description": "Expiration timestamp",
@@ -3664,6 +3682,24 @@
         ],
         "type": "object"
       },
+      "DnstunnelEngines": {
+        "description": "DnstunnelEngines selects DNS-tunnel engines per client; nil field = enabled.",
+        "properties": {
+          "cotten": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "masterdns": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "soar": {
+            "nullable": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ExternalLinkInput": {
         "description": "ExternalLinkInput is one row from the client form's Links tab.",
         "properties": {
@@ -4512,7 +4548,8 @@
               "tuic",
               "masque",
               "ikev2",
-              "openvpn"
+              "openvpn",
+              "dnstunnel"
             ],
             "example": "vless",
             "type": "string"
@@ -9479,6 +9516,203 @@
           },
           "404": {
             "description": "No such OpenVPN inbound or client."
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/dnstunnelStatus": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "DNS Tunnel daemon status for DNS Tunnel inbounds: whether the daemon is installed, its version, whether it is running, its listen address and base zone, and the current active client/session counts. error carries the probe failure when the daemon cannot be queried.",
+        "operationId": "get_panel_api_inbounds_dnstunnelStatus",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "object",
+                      "properties": {
+                        "installed": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "listenAddress": {
+                          "type": "string"
+                        },
+                        "baseZone": {
+                          "type": "string"
+                        },
+                        "activeClients": {
+                          "type": "integer"
+                        },
+                        "sessions": {
+                          "type": "integer"
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/dnstunnelService/{action}": {
+      "post": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Control the host DNS Tunnel service for DNS Tunnel inbounds: start, stop, restart, or reload (regenerate the server config from the saved inbound/clients and reload it).",
+        "operationId": "post_panel_api_inbounds_dnstunnelService_action",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart",
+                "reload"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/dnstunnelProfile/{id}/{email}/{engine}": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Download the per-engine profile link (Soar, CottenDNS, or MasterDNS) for one client of a DNS Tunnel inbound as plain text. The link is the client credential, so treat it like a config link.",
+        "operationId": "get_panel_api_inbounds_dnstunnelProfile_id_email_engine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "DNS Tunnel inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email on that inbound.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "engine",
+            "in": "path",
+            "required": true,
+            "description": "Engine whose profile link to return.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "soar",
+                "cotten",
+                "masterdns"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DNS Tunnel client profile link for the requested engine.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such DNS Tunnel inbound, client, or enabled engine."
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/dnstunnelRotate/{id}/{email}": {
+      "post": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Rotate the profiles for one client of a DNS Tunnel inbound. All three old engine profiles (Soar, CottenDNS, MasterDNS) stop working immediately.",
+        "operationId": "post_panel_api_inbounds_dnstunnelRotate_id_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "DNS Tunnel inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email on that inbound.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "No such DNS Tunnel inbound or client."
           }
         }
       }

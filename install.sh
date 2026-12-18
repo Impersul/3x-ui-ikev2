@@ -2128,6 +2128,27 @@ setup_openvpn() {
     return 0
 }
 
+# DNS Tunnel is opt-in and has no daemon package: it runs inside the
+# panel process, so there is no installed-package signal to repair on
+# update like strongSwan/OpenVPN. Only XUI_INSTALL_DNSTUNNEL=true runs the host
+# check (port 53 listeners, UFW 53/udp+53/tcp, NS/A record template);
+# otherwise just print the hint. A failure here only warns; it never fails
+# the panel install/update.
+setup_dnstunnel() {
+    if [[ "${XUI_INSTALL_DNSTUNNEL:-}" != "true" ]]; then
+        echo -e "${yellow}DNS Tunnel not set up. Run 'x-ui' menu 32 or set XUI_INSTALL_DNSTUNNEL=true to enable it.${plain}"
+        return 0
+    fi
+    if [[ ! -x /usr/bin/x-ui ]] || ! grep -Fq 'setup_dnstunnel_for_lifecycle()' /usr/bin/x-ui; then
+        echo -e "${yellow}This release does not support DNS Tunnel setup. Skipping.${plain}"
+        return 0
+    fi
+    if ! /usr/bin/x-ui setup-dnstunnel "${1:-install}"; then
+        echo -e "${yellow}DNS Tunnel setup did not finish. Use the DNS Tunnel menu (x-ui, option 32) to check it.${plain}"
+    fi
+    return 0
+}
+
 # Major version of the local systemd, 0 when it cannot be determined. The
 # SystemCallFilter=@system-service group only exists from systemd 239 on (other
 # @-named groups exist since 231); on older versions an unknown group is not
@@ -2588,6 +2609,7 @@ install_x-ui() {
     setup_fail2ban "$fail2ban_mode"
     setup_strongswan install
     setup_openvpn install
+    setup_dnstunnel install
 
     # Etckeeper compatibility
     if [ -d "/etc/.git" ]; then

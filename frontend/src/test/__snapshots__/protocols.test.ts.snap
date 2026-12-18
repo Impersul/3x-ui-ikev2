@@ -1,5 +1,54 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`InboundSettingsSchema fixtures > parses dnstunnel-basic byte-stably 1`] = `
+{
+  "protocol": "dnstunnel",
+  "settings": {
+    "allowPorts": [
+      80,
+      443,
+    ],
+    "allowPrivate": false,
+    "baseZone": "tunnel.example.com",
+    "clients": [
+      {
+        "comment": "",
+        "dnstunnelRotate": 0,
+        "email": "user1",
+        "enable": true,
+        "engines": {
+          "cotten": true,
+          "masterdns": true,
+          "soar": true,
+        },
+        "expiryTime": 0,
+        "id": "dnstunneluser1",
+        "limitIp": 0,
+        "password": "dnstunnelpass123",
+        "reset": 0,
+        "subId": "",
+        "tgId": 0,
+        "totalGB": 0,
+      },
+    ],
+    "cottenMaxSessions": 64,
+    "engines": {
+      "cotten": true,
+      "masterdns": true,
+      "soar": true,
+    },
+    "masterdnsMaxSessions": 64,
+    "maxSessions": 64,
+    "maxStreams": 64,
+    "nameserverHost": "ns.example.com",
+    "resolvers": [
+      "1.1.1.1",
+      "8.8.8.8",
+    ],
+  },
+}
+`;
+
 exports[`InboundSettingsSchema fixtures > parses http-basic byte-stably 1`] = `
 {
   "protocol": "http",

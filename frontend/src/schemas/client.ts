@@ -22,6 +22,17 @@ export const ClientTrafficSchema = z.object({
   resetCount: z.number().optional(),
 });
 
+// Per-client / per-inbound DNS Tunnel engine selection (Soar, CottenDNS,
+// MasterDNS). Absent means every engine is enabled.
+export const DnstunnelEnginesRecordSchema = z
+  .object({
+    soar: z.boolean().optional(),
+    cotten: z.boolean().optional(),
+    masterdns: z.boolean().optional(),
+  })
+  .loose();
+export type DnstunnelEnginesRecord = z.infer<typeof DnstunnelEnginesRecordSchema>;
+
 export const ClientRecordSchema = z
   .object({
     id: z.number().optional(),
@@ -61,6 +72,7 @@ export const ClientRecordSchema = z
     forwardedPorts: z.string().optional(),
     secret: z.string().optional(),
     adTag: z.string().optional(),
+    engines: DnstunnelEnginesRecordSchema.nullable().optional(),
     createdAt: z.number().optional(),
     updatedAt: z.number().optional(),
   })
@@ -143,6 +155,7 @@ export const InboundOptionSchema = z
     awgServer: AwgServerOptionSchema.nullable().optional(),
     tuicServer: TuicServerOptionSchema.nullable().optional(),
     mtprotoDomain: z.string().optional(),
+    dnstunnelEngines: DnstunnelEnginesRecordSchema.nullable().optional(),
     // Hosting node id; absent/null for this panel's own inbounds (#4997).
     nodeId: z.number().nullable().optional(),
     // Share-host resolution inputs, mirroring the backend resolveInboundAddress so

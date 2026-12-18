@@ -639,8 +639,10 @@ export const ClientSchema = z.object({
   clientHostRuleIds: z.array(z.number().int()).optional(),
   comment: z.string(),
   created_at: z.number().int().optional(),
+  dnstunnelRotate: z.number().int().optional(),
   email: z.string(),
   enable: z.boolean(),
+  engines: z.lazy(() => DnstunnelEnginesSchema).nullable().optional(),
   expiryTime: z.number().int(),
   flow: z.string().optional(),
   forwardedPorts: z.string().nullable().optional(),
@@ -920,6 +922,13 @@ export const DetachSelectionResultSchema = z.object({
 });
 export type DetachSelectionResult = z.infer<typeof DetachSelectionResultSchema>;
 
+export const DnstunnelEnginesSchema = z.object({
+  cotten: z.boolean().nullable().optional(),
+  masterdns: z.boolean().nullable().optional(),
+  soar: z.boolean().nullable().optional(),
+});
+export type DnstunnelEngines = z.infer<typeof DnstunnelEnginesSchema>;
+
 export const ExternalLinkInputSchema = z.object({
   enable: z.boolean().nullable().optional(),
   expiryTime: z.number().int().optional(),
@@ -1123,7 +1132,7 @@ export const InboundSchema = z.object({
   originNodeGuid: z.string().optional(),
   port: z.number().int().min(0).max(65535),
   preserveClientTraffic: z.boolean().nullable().optional(),
-  protocol: z.enum(['vmess', 'vless', 'trojan', 'shadowsocks', 'wireguard', 'hysteria', 'http', 'mixed', 'tunnel', 'tun', 'mtproto', 'amneziawg', 'tuic', 'masque', 'ikev2', 'openvpn']),
+  protocol: z.enum(['vmess', 'vless', 'trojan', 'shadowsocks', 'wireguard', 'hysteria', 'http', 'mixed', 'tunnel', 'tun', 'mtproto', 'amneziawg', 'tuic', 'masque', 'ikev2', 'openvpn', 'dnstunnel']),
   remark: z.string(),
   settings: z.unknown(),
   shareAddr: z.string(),

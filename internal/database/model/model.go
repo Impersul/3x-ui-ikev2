@@ -41,6 +41,7 @@ const (
 	MASQUE      Protocol = "masque"
 	IKEv2       Protocol = "ikev2"
 	OpenVPN     Protocol = "openvpn"
+	Dnstunnel   Protocol = "dnstunnel"
 )
 
 // User represents a user account in the 3x-ui panel.
@@ -75,7 +76,7 @@ type Inbound struct {
 	// Xray configuration fields
 	Listen            string   `json:"listen" form:"listen"`
 	Port              int      `json:"port" form:"port" validate:"gte=0,lte=65535" example:"443"`
-	Protocol          Protocol `json:"protocol" form:"protocol" validate:"required,oneof=vmess vless trojan shadowsocks wireguard hysteria http mixed tunnel tun mtproto amneziawg tuic masque ikev2 openvpn" example:"vless"`
+	Protocol          Protocol `json:"protocol" form:"protocol" validate:"required,oneof=vmess vless trojan shadowsocks wireguard hysteria http mixed tunnel tun mtproto amneziawg tuic masque ikev2 openvpn dnstunnel" example:"vless"`
 	Settings          string   `json:"settings" form:"settings"`
 	StreamSettings    string   `json:"streamSettings" form:"streamSettings"`
 	Tag               string   `json:"tag" form:"tag" gorm:"unique" example:"in-443-tcp"`
@@ -1007,6 +1008,13 @@ type ClientReverse struct {
 	Tag string `json:"tag"`
 }
 
+// DnstunnelEngines selects DNS-tunnel engines per client; nil field = enabled.
+type DnstunnelEngines struct {
+	Soar      *bool `json:"soar,omitempty"`
+	Cotten    *bool `json:"cotten,omitempty"`
+	MasterDNS *bool `json:"masterdns,omitempty"`
+}
+
 // Client represents a client configuration for Xray inbounds with traffic limits and settings.
 type Client struct {
 	ID               string            `json:"id,omitempty"`       // Unique client identifier
@@ -1034,21 +1042,26 @@ type Client struct {
 	PreSharedKey        string           `json:"preSharedKey,omitempty"`
 	KeepAlive           *KeepAliveValue  `json:"keepAlive,omitempty"`      // Numeric values or AmneziaWG ranges; 0 disables, omission preserves.
 	ForwardedPorts      *string          `json:"forwardedPorts,omitempty"` // AmneziaWG port-forwarding spec, e.g. "80,443,8000-8100"; "" withdraws the forwards, omit to keep them
-	Secret              string           `json:"secret,omitempty" example:"ee1234567890abcdef1234567890abcd7777772e636c6f7564666c6172652e636f6d"`
-	AdTag               string           `json:"adTag,omitempty" example:"0123456789abcdef0123456789abcdef"`
-	Email               string           `json:"email"`                            // Client email identifier
-	LimitIP             int              `json:"limitIp"`                          // IP limit for this client
-	TotalGB             int64            `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
-	ExpiryTime          int64            `json:"expiryTime" form:"expiryTime"`     // Expiration timestamp
-	Enable              bool             `json:"enable" form:"enable"`             // Whether the client is enabled
-	TgID                int64            `json:"tgId" form:"tgId"`                 // Telegram user ID for notifications
-	SubID               string           `json:"subId" form:"subId"`               // Subscription identifier
-	Group               string           `json:"group,omitempty" form:"group"`     // Logical grouping label
-	Comment             string           `json:"comment" form:"comment"`           // Client comment
-	Reset               int              `json:"reset" form:"reset"`               // Reset period in days
-	ResetDay            int              `json:"resetDay" form:"resetDay"`         // Calendar renewal day 1-31, 0 disables monthly renewal
-	ResetWeekday        int              `json:"resetWeekday" form:"resetWeekday"` // Calendar weekday 1-7 (Mon-Sun), 0 disables weekly renewal
-	ResetMax            int              `json:"resetMax" form:"resetMax"`         // Max auto-renew count, 0 = unlimited
+	// DnstunnelEngines selects which DNS-tunnel engines this client may use
+	// on a dnstunnel inbound; nil means all engines. DnstunnelRotate is the
+	// profile rotation counter: bumping it revokes all engine profiles.
+	DnstunnelEngines *DnstunnelEngines `json:"engines,omitempty"`
+	DnstunnelRotate  int               `json:"dnstunnelRotate,omitempty"`
+	Secret           string            `json:"secret,omitempty" example:"ee1234567890abcdef1234567890abcd7777772e636c6f7564666c6172652e636f6d"`
+	AdTag            string            `json:"adTag,omitempty" example:"0123456789abcdef0123456789abcdef"`
+	Email            string            `json:"email"`                            // Client email identifier
+	LimitIP          int               `json:"limitIp"`                          // IP limit for this client
+	TotalGB          int64             `json:"totalGB" form:"totalGB"`           // Total traffic limit in GB
+	ExpiryTime       int64             `json:"expiryTime" form:"expiryTime"`     // Expiration timestamp
+	Enable           bool              `json:"enable" form:"enable"`             // Whether the client is enabled
+	TgID             int64             `json:"tgId" form:"tgId"`                 // Telegram user ID for notifications
+	SubID            string            `json:"subId" form:"subId"`               // Subscription identifier
+	Group            string            `json:"group,omitempty" form:"group"`     // Logical grouping label
+	Comment          string            `json:"comment" form:"comment"`           // Client comment
+	Reset            int               `json:"reset" form:"reset"`               // Reset period in days
+	ResetDay         int               `json:"resetDay" form:"resetDay"`         // Calendar renewal day 1-31, 0 disables monthly renewal
+	ResetWeekday     int               `json:"resetWeekday" form:"resetWeekday"` // Calendar weekday 1-7 (Mon-Sun), 0 disables weekly renewal
+	ResetMax         int               `json:"resetMax" form:"resetMax"`         // Max auto-renew count, 0 = unlimited
 	// Per-client traffic reset cycle, independent of the inbound's own (#5497).
 	TrafficReset    string `json:"trafficReset,omitempty" form:"trafficReset" validate:"omitempty,oneof=never hourly daily weekly monthly"`
 	TrafficResetDay int    `json:"trafficResetDay,omitempty" form:"trafficResetDay" validate:"omitempty,gte=1,lte=31"`

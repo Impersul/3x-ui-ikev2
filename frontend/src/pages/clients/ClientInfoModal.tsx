@@ -2,7 +2,7 @@ import ClientWireguardDevices from './ClientWireguardDevices';
 import { useClientWireguardDevices } from '@/hooks/useClientWireguardDevices';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Modal, Popover, Tag, Tooltip, message } from 'antd';
+import { Button, Divider, Modal, Popover, Space, Tag, Tooltip, message } from 'antd';
 import {
   CopyOutlined,
   DownloadOutlined,
@@ -34,6 +34,7 @@ import {
   isAmneziaWGClient,
 } from './amneziawgConfig';
 import { tunnelConfigEndpoints, tunnelEndpointLabel } from './tunnelEndpoints';
+import { DNSTUNNEL_ENGINES, type DnstunnelEngine } from '@/schemas/protocols/inbound/dnstunnel';
 import type { HostRecord } from '@/schemas/api/host';
 import './ClientInfoModal.css';
 
@@ -52,6 +53,7 @@ const INBOUND_PROTOCOL_COLORS: Record<string, string> = {
   tuic: 'orange',
   ikev2: 'green',
   openvpn: 'red',
+  dnstunnel: 'geekblue',
 };
 
 const INBOUND_CHIP_LIMIT = 1;
@@ -122,6 +124,7 @@ export default function ClientInfoModal({
   };
   const dateLabel = (ts?: number) => (!ts || ts <= 0 ? '-' : IntlUtil.formatDate(ts, datepicker));
   const [messageApi, messageContextHolder] = message.useMessage();
+  const [modal, modalContextHolder] = Modal.useModal();
   const [links, setLinks] = useState<string[]>([]);
   const [clientIps, setClientIps] = useState<ClientIpInfo[]>([]);
   const [ipsLoading, setIpsLoading] = useState(false);
@@ -144,6 +147,9 @@ export default function ClientInfoModal({
     keyof typeof SUBSCRIPTION_DOWNLOAD_NAMES | null
   >(null);
   const [downloadingProfileId, setDownloadingProfileId] = useState<number | null>(null);
+  const [dnstunnelLinks, setDnstunnelLinks] = useState<Record<string, string>>({});
+  const [dnstunnelLoadedKey, setDnstunnelLoadedKey] = useState('');
+  const [rotatingDnstunnelId, setRotatingDnstunnelId] = useState<number | null>(null);
 
   // Clearing on close happens during render; the effect owns only the fetch.
   const openSubId = open ? (client?.subId ?? '') : null;
@@ -270,6 +276,149 @@ export default function ClientInfoModal({
     }
   }
 
+  const dnstunnelInbounds = useMemo(
+    () =>
+      (client?.inboundIds || [])
+        .map((id) => inboundsById?.[id])
+        .filter((ib): ib is InboundOption => ib?.protocol === 'dnstunnel'),
+    [client, inboundsById],
+  );
+
+  // Engines this client may use on one inbound: the client's own selection
+  // narrowed by the inbound defaults. Absent selections mean all enabled.
+  function dnstunnelEnginesFor(ib: InboundOption): DnstunnelEngine[] {
+    return DNSTUNNEL_ENGINES.filter(
+      (engine) => client?.engines?.[engine] !== false && ib.dnstunnelEngines?.[engine] !== false,
+    );
+  }
+
+  async function fetchDnstunnelProfile(
+    inboundId: number,
+    engine: DnstunnelEngine,
+    email: string,
+  ): Promise<string> {
+    const response = await fetch(
+      withBasePath(
+        `/panel/api/inbounds/dnstunnelProfile/${inboundId}/${encodeURIComponent(email)}/${engine}`,
+      ),
+      { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } },
+    );
+    if (!response.ok) throw new Error('DNS Tunnel profile download failed');
+    const link = (await response.text()).trim();
+    if (!link) throw new Error('DNS Tunnel profile download failed');
+    return link;
+  }
+
+  // Each per-engine profile link is the credential itself, so links are
+  // fetched from the profile endpoint (not built client-side) for
+  // copy/QR/download, only for enabled engines.
+  const dnstunnelTargets = dnstunnelInbounds.flatMap((ib) =>
+    dnstunnelEnginesFor(ib).map((engine) => ({ inboundId: ib.id, engine })),
+  );
+  const dnstunnelTargetKey = dnstunnelTargets
+    .map((target) => `${target.inboundId}:${target.engine}`)
+    .join(',');
+  const dnstunnelEmail = client?.email;
+  useEffect(() => {
+    if (!open || !dnstunnelEmail || !dnstunnelTargetKey) return;
+    let cancelled = false;
+    (async () => {
+      const targets = dnstunnelTargetKey.split(',').map((key) => {
+        const [id, engine] = key.split(':');
+        return { inboundId: Number(id), engine: engine as DnstunnelEngine };
+      });
+      const entries = await Promise.all(
+        targets.map(async ({ inboundId, engine }) => {
+          try {
+            const link = await fetchDnstunnelProfile(inboundId, engine, dnstunnelEmail);
+            return [`${inboundId}:${engine}`, link] as const;
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+      if (cancelled) return;
+      setDnstunnelLinks(Object.fromEntries(entries.filter((e) => e !== null)));
+      setDnstunnelLoadedKey(`${dnstunnelEmail}:${dnstunnelTargetKey}`);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // fetchDnstunnelProfile is recreated per render; the target key + email
+    // capture everything it depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, dnstunnelEmail, dnstunnelTargetKey]);
+
+  const dnstunnelLoading =
+    open &&
+    !!dnstunnelEmail &&
+    !!dnstunnelTargetKey &&
+    dnstunnelLoadedKey !== `${dnstunnelEmail}:${dnstunnelTargetKey}`;
+
+  async function downloadDnstunnelProfile(inboundId: number, engine: DnstunnelEngine) {
+    if (!client?.email) return;
+    try {
+      const key = `${inboundId}:${engine}`;
+      const link =
+        dnstunnelLinks[key] ?? (await fetchDnstunnelProfile(inboundId, engine, client.email));
+      setDnstunnelLinks((prev) => ({ ...prev, [key]: link }));
+      FileManager.downloadTextFile(link, `${client.email}-${engine}.txt`);
+    } catch (_) {
+      messageApi.error(t('pages.clients.dnstunnelProfileFailed'));
+    }
+  }
+
+  function rotateDnstunnelProfile(ib: InboundOption) {
+    if (!client?.email || rotatingDnstunnelId !== null) return;
+    const email = client.email;
+    modal.confirm({
+      title: t('pages.clients.dnstunnelRotateTitle'),
+      content: t('pages.clients.dnstunnelRotateWarning'),
+      okText: t('pages.clients.dnstunnelRotate'),
+      okType: 'danger',
+      cancelText: t('cancel'),
+      onOk: async () => {
+        setRotatingDnstunnelId(ib.id);
+        try {
+          const response = await fetch(
+            withBasePath(
+              `/panel/api/inbounds/dnstunnelRotate/${ib.id}/${encodeURIComponent(email)}`,
+            ),
+            {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            },
+          );
+          if (!response.ok) throw new Error('DNS Tunnel profile rotation failed');
+          const body = (await response.text()).trim();
+          // The panel may answer with its JSON envelope; a raw body is fine
+          // too, since the fresh links are refetched per engine below.
+          try {
+            const parsed = JSON.parse(body) as ApiMsg<unknown>;
+            if (parsed && typeof parsed === 'object' && parsed.success === false) {
+              throw new Error('DNS Tunnel profile rotation failed');
+            }
+          } catch (err) {
+            if (!(err instanceof SyntaxError)) throw err;
+          }
+          const entries = await Promise.all(
+            dnstunnelEnginesFor(ib).map(async (engine) => {
+              const link = await fetchDnstunnelProfile(ib.id, engine, email);
+              return [`${ib.id}:${engine}`, link] as const;
+            }),
+          );
+          setDnstunnelLinks((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+          messageApi.success(t('pages.clients.dnstunnelRotated'));
+        } catch (_) {
+          messageApi.error(t('pages.clients.dnstunnelRotateFailed'));
+        } finally {
+          setRotatingDnstunnelId(null);
+        }
+      },
+    });
+  }
+
   const awgInbounds = useMemo(
     () => findAmneziaWGInbounds(client, inboundsById),
     [client, inboundsById],
@@ -357,6 +506,7 @@ export default function ClientInfoModal({
   return (
     <>
       {messageContextHolder}
+      {modalContextHolder}
       <Modal
         open={open}
         title={
@@ -932,6 +1082,98 @@ export default function ClientInfoModal({
                     </Button>
                   </div>
                 ))}
+              </>
+            )}
+
+            {dnstunnelInbounds.length > 0 && client && (
+              <>
+                <Divider>{t('pages.clients.dnstunnelProfile')}</Divider>
+                <p style={{ marginTop: 0 }}>{t('pages.clients.dnstunnelProfileHint')}</p>
+                {dnstunnelInbounds.map((ib) => {
+                  const label =
+                    dnstunnelInbounds.length > 1 ? formatInboundLabel(ib.tag, ib.remark) : '';
+                  return (
+                    <div key={`dnstunnel-${ib.id}`} style={{ marginBottom: 12 }}>
+                      {label && <div style={{ marginBottom: 4 }}>{label}</div>}
+                      {dnstunnelEnginesFor(ib).map((engine) => {
+                        const link = dnstunnelLinks[`${ib.id}:${engine}`] ?? '';
+                        const engineLabel = t(
+                          engine === 'soar'
+                            ? 'pages.clients.dnstunnelEngineSoar'
+                            : engine === 'cotten'
+                              ? 'pages.clients.dnstunnelEngineCotten'
+                              : 'pages.clients.dnstunnelEngineMasterdns',
+                        );
+                        return (
+                          <div key={`dnstunnel-${ib.id}-${engine}`} style={{ marginBottom: 12 }}>
+                            <div style={{ fontWeight: 600, marginBottom: 4 }}>{engineLabel}</div>
+                            {link ? (
+                              <div
+                                style={{
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  wordBreak: 'break-all',
+                                  marginBottom: 8,
+                                }}
+                              >
+                                {link}
+                              </div>
+                            ) : (
+                              <div style={{ marginBottom: 8 }}>
+                                {dnstunnelLoading
+                                  ? t('pages.clients.dnstunnelProfileLoading')
+                                  : t('pages.clients.dnstunnelProfileFailed')}
+                              </div>
+                            )}
+                            <Space wrap>
+                              <Button
+                                icon={<CopyOutlined aria-hidden />}
+                                disabled={!link}
+                                onClick={() => void copyValue(link)}
+                              >
+                                {t('pages.clients.dnstunnelCopyLink')}
+                              </Button>
+                              <Popover
+                                trigger="click"
+                                placement="left"
+                                destroyOnHidden
+                                content={
+                                  link ? (
+                                    <QrPanel
+                                      value={link}
+                                      remark={`${client.email} ${engineLabel}`}
+                                      size={220}
+                                    />
+                                  ) : null
+                                }
+                              >
+                                <Button icon={<QrcodeOutlined aria-hidden />} disabled={!link}>
+                                  {t('pages.clients.qrCode')}
+                                </Button>
+                              </Popover>
+                              <Button
+                                icon={<DownloadOutlined aria-hidden />}
+                                disabled={!link && dnstunnelLoading}
+                                onClick={() => void downloadDnstunnelProfile(ib.id, engine)}
+                              >
+                                {t('pages.clients.dnstunnelDownloadProfile')}
+                              </Button>
+                            </Space>
+                          </div>
+                        );
+                      })}
+                      <Button
+                        danger
+                        icon={<ReloadOutlined aria-hidden />}
+                        loading={rotatingDnstunnelId === ib.id}
+                        disabled={rotatingDnstunnelId !== null}
+                        onClick={() => rotateDnstunnelProfile(ib)}
+                      >
+                        {t('pages.clients.dnstunnelRotate')}
+                      </Button>
+                    </div>
+                  );
+                })}
               </>
             )}
 

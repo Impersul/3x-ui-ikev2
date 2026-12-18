@@ -21,6 +21,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/amneziawg"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/dnstunnel"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
@@ -1111,8 +1112,41 @@ func (s *SubService) GetLink(inbound *model.Inbound, email string) string {
 		return s.genTuicLink(inbound, email)
 	case "masque":
 		return s.genMasqueLink(inbound, email)
+	case "dnstunnel":
+		return s.genDnstunnelLink(inbound, email)
 	}
 	return ""
+}
+
+// genDnstunnelLink builds the client's profile links for every
+// enabled engine (one per line) for the raw subscription. Links
+// embed the client's zone+keys (bearer credentials, like every
+// other protocol link here).
+func (s *SubService) genDnstunnelLink(inbound *model.Inbound, email string) string {
+	if inbound.Protocol != model.Dnstunnel {
+		return ""
+	}
+	settings, meta, err := dnstunnel.ParseSettingsClients(inbound.Settings)
+	if err != nil || !settings.Configured() {
+		return ""
+	}
+	client, ok := s.clientForLink(inbound, email)
+	if !ok || client.ID == "" {
+		return ""
+	}
+	var links []string
+	for _, engine := range dnstunnel.AllEngines {
+		if !settings.Engines.Enabled(engine) || !meta[email].Engines.Enabled(engine) {
+			continue
+		}
+		link, err := dnstunnel.GetManager().ProfileLinkFor(
+			dnstunnel.Instance{InboundID: inbound.Id, Settings: settings},
+			dnstunnel.Client{ID: client.ID, Email: email, Rotate: meta[email].Rotate}, engine)
+		if err == nil && link != "" {
+			links = append(links, link)
+		}
+	}
+	return strings.Join(links, "\n")
 }
 
 func (s *SubService) genTuicLink(inbound *model.Inbound, email string) string {

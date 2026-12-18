@@ -541,6 +541,77 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/inbounds/dnstunnelStatus',
+        summary:
+          'DNS Tunnel daemon status for DNS Tunnel inbounds: whether the daemon is installed, its version, whether it is running, its listen address and base zone, and the current active client/session counts. error carries the probe failure when the daemon cannot be queried.',
+        responseObjectSchema: {
+          type: 'object',
+          properties: {
+            installed: { type: 'boolean' },
+            version: { type: 'string' },
+            running: { type: 'boolean' },
+            listenAddress: { type: 'string' },
+            baseZone: { type: 'string' },
+            activeClients: { type: 'integer' },
+            sessions: { type: 'integer' },
+            error: { type: 'string' },
+          },
+        },
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbounds/dnstunnelService/:action',
+        summary:
+          'Control the host DNS Tunnel service for DNS Tunnel inbounds: start, stop, restart, or reload (regenerate the server config from the saved inbound/clients and reload it).',
+        params: [
+          {
+            name: 'action',
+            in: 'path',
+            type: 'string',
+            enum: ['start', 'stop', 'restart', 'reload'],
+            desc: 'Service action.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/inbounds/dnstunnelProfile/:id/:email/:engine',
+        summary:
+          'Download the per-engine profile link (Soar, CottenDNS, or MasterDNS) for one client of a DNS Tunnel inbound as plain text. The link is the client credential, so treat it like a config link.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'DNS Tunnel inbound ID.' },
+          { name: 'email', in: 'path', type: 'string', desc: 'Client email on that inbound.' },
+          {
+            name: 'engine',
+            in: 'path',
+            type: 'string',
+            enum: ['soar', 'cotten', 'masterdns'],
+            desc: 'Engine whose profile link to return.',
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'DNS Tunnel client profile link for the requested engine.',
+            content: { 'text/plain': { schema: { type: 'string' } } },
+          },
+          '404': { description: 'No such DNS Tunnel inbound, client, or enabled engine.' },
+        },
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbounds/dnstunnelRotate/:id/:email',
+        summary:
+          'Rotate the profiles for one client of a DNS Tunnel inbound. All three old engine profiles (Soar, CottenDNS, MasterDNS) stop working immediately.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'DNS Tunnel inbound ID.' },
+          { name: 'email', in: 'path', type: 'string', desc: 'Client email on that inbound.' },
+        ],
+        responses: {
+          '404': { description: 'No such DNS Tunnel inbound or client.' },
+        },
+      },
+      {
+        method: 'GET',
         path: '/panel/api/inbounds/allLinks',
         responseObjectSchema: { type: 'array', nullable: true, items: { type: 'string' } },
         summary:

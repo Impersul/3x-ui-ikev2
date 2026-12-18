@@ -16,6 +16,11 @@ import {
 } from '@/schemas/protocols/inbound/masque';
 import type { MixedInboundSettings } from '@/schemas/protocols/inbound/mixed';
 import type { OpenvpnClient, OpenvpnInboundSettings } from '@/schemas/protocols/inbound/openvpn';
+import type {
+  DnstunnelClient,
+  DnstunnelEngines,
+  DnstunnelInboundSettings,
+} from '@/schemas/protocols/inbound/dnstunnel';
 import type { MtprotoClient, MtprotoInboundSettings } from '@/schemas/protocols/inbound/mtproto';
 import type {
   ShadowsocksClient,
@@ -191,6 +196,27 @@ export function createDefaultOpenvpnClient(seed: OpenvpnClientSeed = {}): Openvp
   return {
     id: seed.id ?? RandomUtil.randomLowerAndNum(12),
     password: seed.password ?? RandomUtil.randomLowerAndNum(16),
+    ...clientBase(seed),
+  };
+}
+
+export interface DnstunnelClientSeed extends ClientBaseSeed {
+  id?: string;
+  password?: string;
+  dnstunnelRotate?: number;
+  engines?: DnstunnelEngines;
+}
+
+// DNS Tunnel clients authenticate with the generated per-engine profile
+// links, not a username/password; id/password are still seeded like
+// OpenVPN's so the shared client record stays complete, dnstunnelRotate
+// starts at 0, and all three engines are enabled by default.
+export function createDefaultDnstunnelClient(seed: DnstunnelClientSeed = {}): DnstunnelClient {
+  return {
+    id: seed.id ?? RandomUtil.randomLowerAndNum(12),
+    password: seed.password ?? RandomUtil.randomLowerAndNum(16),
+    dnstunnelRotate: seed.dnstunnelRotate ?? 0,
+    engines: seed.engines ?? { soar: true, cotten: true, masterdns: true },
     ...clientBase(seed),
   };
 }
@@ -424,6 +450,22 @@ export function createDefaultOpenvpnInboundSettings(): OpenvpnInboundSettings {
   };
 }
 
+export function createDefaultDnstunnelInboundSettings(): DnstunnelInboundSettings {
+  return {
+    baseZone: '',
+    nameserverHost: '',
+    resolvers: ['1.1.1.1', '8.8.8.8'],
+    allowPorts: [80, 443],
+    allowPrivate: false,
+    engines: { soar: true, cotten: true, masterdns: true },
+    maxSessions: 64,
+    cottenMaxSessions: 64,
+    masterdnsMaxSessions: 64,
+    maxStreams: 64,
+    clients: [],
+  };
+}
+
 export function createDefaultMasqueInboundSettings(): MasqueInboundSettings {
   return { clients: [], address: [...MASQUE_DEFAULT_ADDRESS_POOL] };
 }
@@ -468,7 +510,8 @@ export type AnyInboundSettings =
   | TuicInboundSettings
   | MasqueInboundSettings
   | Ikev2InboundSettings
-  | OpenvpnInboundSettings;
+  | OpenvpnInboundSettings
+  | DnstunnelInboundSettings;
 
 export function createDefaultInboundSettings(protocol: string): AnyInboundSettings | null {
   switch (protocol) {
@@ -504,6 +547,8 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
       return createDefaultIkev2InboundSettings();
     case 'openvpn':
       return createDefaultOpenvpnInboundSettings();
+    case 'dnstunnel':
+      return createDefaultDnstunnelInboundSettings();
     default:
       return null;
   }

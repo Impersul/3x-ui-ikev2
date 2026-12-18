@@ -806,6 +806,7 @@ func (s *ClientService) addInboundClient(inboundSvc *InboundService, data *model
 			inboundSvc.applyLocalMtproto(oldInbound.Id)
 			inboundSvc.applyLocalIkev2(oldInbound.Id)
 			inboundSvc.applyLocalOpenvpn(oldInbound.Id)
+			inboundSvc.applyLocalDnstunnel(oldInbound.Id)
 		} else if oldInbound.Protocol == model.AmneziaWG {
 			inboundSvc.applyLocalAmneziaWG(oldInbound.Id)
 		} else if oldInbound.Protocol == model.TUIC {
@@ -1319,6 +1320,7 @@ func (s *ClientService) updateInboundClient(inboundSvc *InboundService, data *mo
 				inboundSvc.applyLocalMtproto(oldInbound.Id)
 				inboundSvc.applyLocalIkev2(oldInbound.Id)
 				inboundSvc.applyLocalOpenvpn(oldInbound.Id)
+				inboundSvc.applyLocalDnstunnel(oldInbound.Id)
 			} else if oldInbound.Protocol == model.AmneziaWG {
 				inboundSvc.applyLocalAmneziaWG(oldInbound.Id)
 			} else if oldInbound.Protocol == model.TUIC {
@@ -1565,6 +1567,7 @@ func (s *ClientService) delInboundClientByEmail(ctx context.Context, inboundSvc 
 				inboundSvc.applyLocalMtproto(oldInbound.Id)
 				inboundSvc.applyLocalIkev2(oldInbound.Id)
 				inboundSvc.applyLocalOpenvpn(oldInbound.Id)
+				inboundSvc.applyLocalDnstunnel(oldInbound.Id)
 			} else if oldInbound.Protocol == model.AmneziaWG {
 				// Same reasoning as MTProto above: the interface config is
 				// regenerated from the full peer set, so any delete re-applies it.

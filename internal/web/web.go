@@ -328,6 +328,7 @@ const (
 	cadenceTuic          = "@every 10s"
 	cadenceIkev2         = "@every 10s"
 	cadenceOpenvpn       = "@every 10s"
+	cadenceDnstunnel          = "@every 10s"
 	cadenceClientIPScan  = "@every 10s"
 	cadenceNodeHeartbeat = "@every 5s"
 	cadenceNodeTraffic   = "@every 5s"
@@ -385,6 +386,12 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	openvpnJob := job.NewOpenvpnJob()
 	_, _ = s.cron.AddJob(cadenceOpenvpn, openvpnJob)
 	go gateDatabaseJob(openvpnJob).Run()
+
+	// Same for the in-process Soar DNS-tunnel inbound; the startup
+	// run is what binds UDP+TCP 53 after a panel restart.
+	dnstunnelJob := job.NewDnstunnelJob()
+	_, _ = s.cron.AddJob(cadenceDnstunnel, dnstunnelJob)
+	go gateDatabaseJob(dnstunnelJob).Run()
 
 	// check client ips from log file every 10 sec
 	_, _ = s.cron.AddJob(cadenceClientIPScan, job.NewCheckClientIpJob())

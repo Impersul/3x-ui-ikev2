@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
   Button,
+  Checkbox,
   Col,
   Form,
   Input,
@@ -71,6 +72,7 @@ const MULTI_CLIENT_PROTOCOLS = new Set([
   'masque',
   'ikev2',
   'openvpn',
+  'dnstunnel',
 ]);
 
 const CLIENT_FORM_MODAL_Z_INDEX = 1000;
@@ -138,6 +140,7 @@ type Values = ClientFormValues & {
   wgKeepAlive: number | string | undefined;
   secret: string;
   adTag: string;
+  dnstunnelEngines: { soar: boolean; cotten: boolean; masterdns: boolean };
 };
 
 const EMPTY: Values = {
@@ -178,6 +181,7 @@ const EMPTY: Values = {
   wgKeepAlive: 25,
   secret: '',
   adTag: '',
+  dnstunnelEngines: { soar: true, cotten: true, masterdns: true },
 };
 
 function toExternalLinkRows(links: ExternalLink[] | undefined): ExternalLinkRow[] {
@@ -273,6 +277,11 @@ function clientPolicySeed(source: ClientRecord, attachedIds: number[]) {
     ],
     wgKeepAlive: source.keepAlive,
     adTag: source.adTag || '',
+    dnstunnelEngines: {
+      soar: source.engines?.soar !== false,
+      cotten: source.engines?.cotten !== false,
+      masterdns: source.engines?.masterdns !== false,
+    },
   };
 }
 
@@ -500,6 +509,14 @@ export default function ClientFormModal({
     return ids;
   }, [inbounds]);
 
+  const dnstunnelIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const row of inbounds || []) {
+      if (row && row.protocol === 'dnstunnel') ids.add(row.id);
+    }
+    return ids;
+  }, [inbounds]);
+
   const mtprotoDomain = useMemo(() => {
     for (const id of inboundIds || []) {
       const ib = (inbounds || []).find((row) => row.id === id);
@@ -566,6 +583,11 @@ export default function ClientFormModal({
     [inboundIds, openvpnIds],
   );
 
+  const showDnstunnel = useMemo(
+    () => (inboundIds || []).some((id) => dnstunnelIds.has(id)),
+    [inboundIds, dnstunnelIds],
+  );
+
   function regenerateWireguardKeys() {
     const kp = Wireguard.generateKeypair();
     methods.setValue('wgPrivateKey', kp.privateKey);
@@ -612,12 +634,12 @@ export default function ClientFormModal({
   }, [showMtproto, secret, mtprotoDomain, methods]);
 
   useEffect(() => {
-    if (!showIkev2 && !showOpenvpn) return;
-    // A client already on an IKEv2/OpenVPN inbound keeps its username; a
+    if (!showIkev2 && !showOpenvpn && !showDnstunnel) return;
+    // A client already on an IKEv2/OpenVPN/DNS Tunnel inbound keeps its username; a
     // fresh attach still carries the seeded UUID, which the VPN login would
     // show as the username, so swap it for a short lowercase token.
     const alreadyAttached = (attachedIds || []).some(
-      (id) => ikev2Ids.has(id) || openvpnIds.has(id),
+      (id) => ikev2Ids.has(id) || openvpnIds.has(id) || dnstunnelIds.has(id),
     );
     const currentId = methods.getValues('uuid');
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -629,7 +651,16 @@ export default function ClientFormModal({
     if (!methods.getValues('password')) {
       methods.setValue('password', RandomUtil.randomLowerAndNum(16));
     }
-  }, [showIkev2, showOpenvpn, attachedIds, ikev2Ids, openvpnIds, methods]);
+  }, [
+    showIkev2,
+    showOpenvpn,
+    showDnstunnel,
+    attachedIds,
+    ikev2Ids,
+    openvpnIds,
+    dnstunnelIds,
+    methods,
+  ]);
 
   const inboundOptions = useMemo(
     () =>
@@ -944,6 +975,10 @@ export default function ClientFormModal({
       if (showAmneziawg) {
         clientPayload.forwardedPorts = values.awgForwardedPorts.trim();
       }
+    }
+
+    if (showDnstunnel) {
+      clientPayload.engines = values.dnstunnelEngines;
     }
 
     if (showMtproto) {
@@ -1402,19 +1437,23 @@ export default function ClientFormModal({
                     <>
                       <Form.Item
                         label={t(
-                          showOpenvpn
-                            ? 'pages.clients.openvpnUsername'
-                            : showIkev2
-                              ? 'pages.clients.ikev2Username'
-                              : 'pages.clients.uuid',
+                          showDnstunnel
+                            ? 'pages.clients.dnstunnelProfile'
+                            : showOpenvpn
+                              ? 'pages.clients.openvpnUsername'
+                              : showIkev2
+                                ? 'pages.clients.ikev2Username'
+                                : 'pages.clients.uuid',
                         )}
                         htmlFor={`${uid}-uuid`}
                         extra={
-                          showOpenvpn
-                            ? t('pages.clients.openvpnUsernameHint')
-                            : showIkev2
-                              ? t('pages.clients.ikev2UsernameHint')
-                              : undefined
+                          showDnstunnel
+                            ? t('pages.clients.dnstunnelProfileHint')
+                            : showOpenvpn
+                              ? t('pages.clients.openvpnUsernameHint')
+                              : showIkev2
+                                ? t('pages.clients.ikev2UsernameHint')
+                                : undefined
                         }
                       >
                         <Space.Compact style={{ display: 'flex' }}>
@@ -1430,7 +1469,7 @@ export default function ClientFormModal({
                             onClick={() =>
                               methods.setValue(
                                 'uuid',
-                                showIkev2 || showOpenvpn
+                                showIkev2 || showOpenvpn || showDnstunnel
                                   ? RandomUtil.randomLowerAndNum(12)
                                   : RandomUtil.randomUUID(),
                               )
@@ -1667,6 +1706,32 @@ export default function ClientFormModal({
                               <Input placeholder="80, 443, 8000-8100" />
                             </FormField>
                           )}
+                        </>
+                      )}
+                      {showDnstunnel && (
+                        <>
+                          <FormField
+                            name={['dnstunnelEngines', 'soar']}
+                            label={t('pages.clients.dnstunnelEngines')}
+                            extra={t('pages.clients.dnstunnelEnginesHint')}
+                            valueProp="checked"
+                          >
+                            <Checkbox>{t('pages.clients.dnstunnelEngineSoar')}</Checkbox>
+                          </FormField>
+                          <FormField
+                            name={['dnstunnelEngines', 'cotten']}
+                            label=" "
+                            valueProp="checked"
+                          >
+                            <Checkbox>{t('pages.clients.dnstunnelEngineCotten')}</Checkbox>
+                          </FormField>
+                          <FormField
+                            name={['dnstunnelEngines', 'masterdns']}
+                            label=" "
+                            valueProp="checked"
+                          >
+                            <Checkbox>{t('pages.clients.dnstunnelEngineMasterdns')}</Checkbox>
+                          </FormField>
                         </>
                       )}
                       {showMtproto && (

@@ -956,6 +956,7 @@ uninstall() {
 
     remove_ikev2_host_config
     remove_openvpn_host_config
+    remove_dnstunnel_host_config
 
     rm /etc/x-ui/ -rf
     rm ${xui_folder}/ -rf
@@ -1731,6 +1732,7 @@ show_status() {
     show_mtproto_status
     show_strongswan_status
     show_openvpn_status
+    show_dnstunnel_status
 }
 
 show_enable_status() {
@@ -2207,6 +2209,191 @@ openvpn_menu() {
         *)
             echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
             openvpn_menu
+            ;;
+    esac
+}
+
+# --- DNS Tunnel host setup --------------------------------------------
+# DNS Tunnel runs inside the panel process (an in-process Go library): there is no
+# daemon package to install and no service to start. This menu only owns the
+# host side: UDP+TCP 53 must be free for the panel to bind and open in the
+# firewall, and the operator must delegate a subdomain to this server with
+# NS/A records (printed by setup). Other DNS services are never stopped,
+# killed, or reconfigured here; a conflict is only reported, for the
+# operator to resolve.
+
+dnstunnel_port53_listeners() {
+    command -v ss > /dev/null 2>&1 || return 2
+    local out
+    out=$(ss -H -tulnp 'sport = :53' 2> /dev/null) || return 2
+    [[ -z "$out" ]] || printf '%s\n' "$out"
+    return 0
+}
+
+# Lists the UDP/TCP 53 listeners and classifies them. Returns 0 when port 53
+# is free or the panel already holds both protocols, 1 when another listener
+# may block the panel's bind, and 2 when ss is unavailable to check with.
+dnstunnel_check_port53() {
+    local listeners rc line proto local_addr process
+    listeners=$(dnstunnel_port53_listeners)
+    rc=$?
+    if [[ $rc -eq 2 ]]; then
+        echo -e "${yellow}Cannot check port 53: 'ss' (iproute2) is not available. Make sure UDP+TCP 53 are free before creating a dnstunnel inbound.${plain}"
+        return 2
+    fi
+    if [[ -z "$listeners" ]]; then
+        echo -e "${green}Port 53 is free (no UDP/TCP listener); the panel can bind it for DNS Tunnel.${plain}"
+        return 0
+    fi
+    echo -e "Port 53 listeners:"
+    local panel_udp=0 panel_tcp=0 conflict=0 stub=0 loopback=0
+    while IFS= read -r line; do
+        [[ -n "$line" ]] || continue
+        proto=$(echo "$line" | awk '{print $1}')
+        local_addr=$(echo "$line" | awk '{print $5}')
+        process=$(echo "$line" | sed -n 's/.*\(users:.*\)/\1/p')
+        echo -e "  ${proto} ${local_addr} ${process}"
+        if [[ "$line" == *'"x-ui"'* ]]; then
+            [[ "$proto" == "udp" ]] && panel_udp=1
+            [[ "$proto" == "tcp" ]] && panel_tcp=1
+            continue
+        fi
+        case "$local_addr" in
+            127.0.0.53:53 | 127.0.0.54:53)
+                stub=1
+                ;;
+            127.*:53 | "[::1]:53")
+                loopback=1
+                ;;
+            *)
+                conflict=1
+                ;;
+        esac
+    done <<< "$listeners"
+    if [[ $panel_udp -eq 1 && $panel_tcp -eq 1 ]]; then
+        echo -e "${green}DNS Tunnel state: panel is already listening on 53/udp and 53/tcp.${plain}"
+        return 0
+    fi
+    if [[ $conflict -eq 1 ]]; then
+        echo -e "${red}Another service already listens on port 53 on a public/wildcard address; DNS Tunnel cannot bind 53/udp+53/tcp until that listener is moved or removed by you. This menu never stops other DNS services.${plain}"
+    fi
+    if [[ $stub -eq 1 ]]; then
+        echo -e "${yellow}systemd-resolved stub listener detected (127.0.0.53:53). It conflicts with a wildcard :53 bind, so DNS Tunnel may fail to start. Either let the panel bind only the server's public IP, or disable the stub yourself (DNSStubListener=no in /etc/systemd/resolved.conf, then restart systemd-resolved). This menu never stops or reconfigures systemd-resolved.${plain}"
+    fi
+    if [[ $loopback -eq 1 ]]; then
+        echo -e "${yellow}A loopback-only DNS listener is present on port 53. It can conflict with a wildcard :53 bind (a public-IP-only bind can coexist with it). This menu never stops other DNS services.${plain}"
+    fi
+    if [[ $panel_udp -eq 1 || $panel_tcp -eq 1 ]]; then
+        echo -e "${yellow}The panel holds only one of 53/udp / 53/tcp; check the panel log for the other protocol's bind error.${plain}"
+    fi
+    return 1
+}
+
+dnstunnel_ufw_open() {
+    # Only touch UFW when it is already the host firewall; never install it.
+    # firewalld/nftables hosts need a manual opening, like OpenVPN's 443/tcp.
+    command -v ufw > /dev/null 2>&1 || return 0
+    if ufw status 2> /dev/null | grep -q "Status: active"; then
+        ufw allow 53/udp > /dev/null
+        ufw allow 53/tcp > /dev/null
+        echo -e "${green}UFW: opened 53/udp and 53/tcp for DNS Tunnel (firewalld/nftables are not touched).${plain}"
+    else
+        echo -e "${yellow}UFW is present but inactive; open 53/udp and 53/tcp in your firewall for DNS Tunnel (firewalld/nftables need manual openings).${plain}"
+    fi
+}
+
+dnstunnel_print_dns_records() {
+    echo -e "DNS Tunnel needs a delegated subdomain. Create these records at your DNS host"
+    echo -e "(replace example.com with your domain and SERVER_IP with this server's public IPv4):"
+    echo -e "  ${green}ns-dns.example.com.${plain}  A   SERVER_IP"
+    echo -e "  ${green}dns.example.com.${plain}     NS  ns-dns.example.com."
+    echo -e "Then create a dnstunnel inbound in the panel with base zone ${green}dns.example.com${plain}."
+    echo -e "${yellow}Also open UDP 53 and TCP 53 (both) in your cloud firewall / security group; the host firewall opening above is not enough on cloud servers.${plain}"
+}
+
+setup_dnstunnel_for_lifecycle() {
+    echo -e "DNS Tunnel runs inside the panel process; there is no package to install."
+    local check_rc=0
+    dnstunnel_check_port53 || check_rc=$?
+    dnstunnel_ufw_open
+    dnstunnel_print_dns_records
+    if [[ $check_rc -ne 0 ]]; then
+        echo -e "${yellow}DNS Tunnel host check needs attention (see above). Resolve the port 53 listener, then re-run 'x-ui' menu 32 before creating a dnstunnel inbound.${plain}\n"
+        return 1
+    fi
+    echo -e "${green}DNS Tunnel host setup finished. Create a dnstunnel inbound in the panel (base zone dns.example.com).${plain}\n"
+    return 0
+}
+
+dnstunnel_status() {
+    check_status
+    case $? in
+        0)
+            echo -e "Panel state: ${green}Running${plain} (DNS Tunnel runs inside the panel process)"
+            ;;
+        1)
+            echo -e "Panel state: ${yellow}Not Running${plain} (DNS Tunnel runs inside the panel process)"
+            ;;
+        2)
+            echo -e "Panel state: ${red}Not Installed${plain}"
+            ;;
+    esac
+    dnstunnel_check_port53
+    return 0
+}
+
+# Silent unless the panel is actually listening on 53, like
+# show_strongswan_status is silent when strongSwan is absent: a host DNS
+# server on 53 is not DNS Tunnel and must not add noise to the main status.
+show_dnstunnel_status() {
+    local listeners
+    listeners=$(dnstunnel_port53_listeners) || return 0
+    [[ "$listeners" == *'"x-ui"'* ]] || return 0
+    echo -e "DNS Tunnel state: ${green}Running${plain} (panel listening on port 53)"
+}
+
+remove_dnstunnel_host_config() {
+    # Nothing was installed and there is no daemon to stop: DNS Tunnel lives in the
+    # panel process. 53/udp+53/tcp are deliberately left open in UFW, like
+    # OpenVPN's 443/tcp: 53 is a generic port another DNS service may be
+    # using, and we cannot tell whether the rule predates DNS Tunnel.
+    echo -e "${green}DNS Tunnel host config removed (nothing was installed; any 53/udp and 53/tcp firewall openings left in place).${plain}"
+    echo -e "${yellow}Disable or delete the dnstunnel inbound in the panel to stop the panel listening on port 53.${plain}"
+}
+
+dnstunnel_menu() {
+    echo -e "\n${green}\t1.${plain} Check / Repair DNS Tunnel Host (port 53 + UFW)"
+    echo -e "${green}\t2.${plain} Status"
+    echo -e "${green}\t3.${plain} Print DNS Records (NS/A template)"
+    echo -e "${green}\t4.${plain} Remove DNS Tunnel Host Config (keeps 53 firewall opening)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0)
+            show_menu
+            ;;
+        1)
+            setup_dnstunnel_for_lifecycle
+            dnstunnel_menu
+            ;;
+        2)
+            dnstunnel_status
+            dnstunnel_menu
+            ;;
+        3)
+            dnstunnel_print_dns_records
+            dnstunnel_menu
+            ;;
+        4)
+            confirm "Remove DNS Tunnel host config? (the 53 firewall opening is kept)" "n"
+            if [[ $? == 0 ]]; then
+                remove_dnstunnel_host_config
+            fi
+            dnstunnel_menu
+            ;;
+        *)
+            echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
+            dnstunnel_menu
             ;;
     esac
 }
@@ -4870,6 +5057,7 @@ show_usage() {
 │  ${blue}x-ui banlog${plain}                - Check Fail2ban ban logs          │
 │  ${blue}x-ui setup-strongswan${plain}      - Setup IKEv2 (strongSwan) host    │
 │  ${blue}x-ui setup-openvpn${plain}         - Setup OpenVPN host               │
+│  ${blue}x-ui setup-dnstunnel${plain}       - Setup DNS Tunnel host            │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
@@ -4923,10 +5111,11 @@ show_menu() {
 │  ${green}29.${plain} Librespeed                               │
 │  ${green}30.${plain} IKEv2 (strongSwan)                       │
 │  ${green}31.${plain} OpenVPN                                  │
+│  ${green}32.${plain} DNS Tunnel                               │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-31]: " num
+    echo && read -rp "Please enter your selection [0-32]: " num
 
     case "${num}" in
         0)
@@ -5025,8 +5214,11 @@ show_menu() {
         31)
             openvpn_menu
             ;;
+        32)
+            dnstunnel_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-31]"
+            LOGE "Please enter the correct number [0-32]"
             ;;
     esac
 }
@@ -5071,6 +5263,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-openvpn")
             setup_openvpn_for_lifecycle "${2:-update}"
+            ;;
+        "setup-dnstunnel")
+            setup_dnstunnel_for_lifecycle "${2:-update}"
             ;;
         "update")
             check_install 0 && update 0

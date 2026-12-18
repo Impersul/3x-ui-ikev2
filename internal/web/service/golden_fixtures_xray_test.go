@@ -31,8 +31,8 @@ import (
 // section. A fixture xray-core refuses is a config the panel would let an
 // admin save and then fail to start the core with, taking every inbound down.
 //
-// mtproto, ikev2 and openvpn are excluded: they are served outside xray
-// (the bundled mtg-multi sidecar and the system strongSwan/OpenVPN daemons),
+// mtproto, ikev2, openvpn and dnstunnel are excluded: they are served
+// outside xray (sidecar/system daemons/in-process DNS engines),
 // so xray-core has no config id for them.
 
 func goldenFixtureDir(t *testing.T, category string) string {
@@ -181,7 +181,7 @@ func buildGoldenInbound(t *testing.T, inbound map[string]any) error {
 // inbound and builds it.
 func TestGoldenInboundFixturesBuildInXray(t *testing.T) {
 	for name, fixture := range goldenFixtures(t, "inbound") {
-		if protocol, _ := fixture["protocol"].(string); protocol == string(model.MTProto) || protocol == string(model.IKEv2) || protocol == string(model.OpenVPN) {
+		if protocol, _ := fixture["protocol"].(string); protocol == string(model.MTProto) || protocol == string(model.IKEv2) || protocol == string(model.OpenVPN) || protocol == string(model.Dnstunnel) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
@@ -203,7 +203,7 @@ func TestGoldenInboundFixturesBuildInXray(t *testing.T) {
 func TestGoldenInboundFullFixturesBuildInXray(t *testing.T) {
 	for name, fixture := range goldenFixtures(t, "inbound-full") {
 		protocol, _ := fixture["protocol"].(string)
-		if protocol == string(model.MTProto) || protocol == string(model.IKEv2) || protocol == string(model.OpenVPN) {
+		if protocol == string(model.MTProto) || protocol == string(model.IKEv2) || protocol == string(model.OpenVPN) || protocol == string(model.Dnstunnel) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {

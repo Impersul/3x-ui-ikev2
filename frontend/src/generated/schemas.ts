@@ -2462,6 +2462,9 @@ export const SCHEMAS: Record<string, unknown> = {
         "format": "int64",
         "type": "integer"
       },
+      "dnstunnelRotate": {
+        "type": "integer"
+      },
       "email": {
         "description": "Client email identifier",
         "type": "string"
@@ -2469,6 +2472,21 @@ export const SCHEMAS: Record<string, unknown> = {
       "enable": {
         "description": "Whether the client is enabled",
         "type": "boolean"
+      },
+      "engines": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DnstunnelEngines"
+          },
+          {
+            "enum": [
+              null
+            ],
+            "nullable": true,
+            "type": "object"
+          }
+        ],
+        "description": "DnstunnelEngines selects which DNS-tunnel engines this client may use\non a dnstunnel inbound; nil means all engines. DnstunnelRotate is the\nprofile rotation counter: bumping it revokes all engine profiles."
       },
       "expiryTime": {
         "description": "Expiration timestamp",
@@ -3638,6 +3656,24 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "DnstunnelEngines": {
+    "description": "DnstunnelEngines selects DNS-tunnel engines per client; nil field = enabled.",
+    "properties": {
+      "cotten": {
+        "nullable": true,
+        "type": "boolean"
+      },
+      "masterdns": {
+        "nullable": true,
+        "type": "boolean"
+      },
+      "soar": {
+        "nullable": true,
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  },
   "ExternalLinkInput": {
     "description": "ExternalLinkInput is one row from the client form's Links tab.",
     "properties": {
@@ -4486,7 +4522,8 @@ export const SCHEMAS: Record<string, unknown> = {
           "tuic",
           "masque",
           "ikev2",
-          "openvpn"
+          "openvpn",
+          "dnstunnel"
         ],
         "example": "vless",
         "type": "string"

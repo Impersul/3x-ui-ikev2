@@ -35,6 +35,7 @@ func run(root, outDir string) error {
 				"Node",
 				"ClientReverse",
 				"WireguardDevice",
+				"DnstunnelEngines",
 				"Client",
 				"ClientRecord",
 				"NodeTelemetry",

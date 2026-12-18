@@ -656,8 +656,10 @@ export const EXAMPLES: Record<string, unknown> = {
     ],
     "comment": "",
     "created_at": 0,
+    "dnstunnelRotate": 0,
     "email": "",
     "enable": false,
+    "engines": null,
     "expiryTime": 0,
     "flow": "",
     "forwardedPorts": null,
@@ -1008,6 +1010,11 @@ export const EXAMPLES: Record<string, unknown> = {
     "errors": 0,
     "nodePending": false,
     "skipped": 0
+  },
+  "DnstunnelEngines": {
+    "cotten": null,
+    "masterdns": null,
+    "soar": null
   },
   "ExternalLinkInput": {
     "enable": true,

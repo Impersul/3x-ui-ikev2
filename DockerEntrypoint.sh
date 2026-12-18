@@ -111,5 +111,15 @@ if [ "$XUI_ENABLE_OPENVPN" = "true" ]; then
     fi
 fi
 
+# DNS Tunnel needs no daemon started here: it runs inside the panel
+# process, and the panel does not read XUI_ENABLE_DNSTUNNEL (like IKEv2/OpenVPN,
+# the flag only drives this entrypoint). It is therefore informational -- a
+# reminder to publish 53/udp+53/tcp and delegate a subdomain (NS/A records);
+# creating a dnstunnel inbound in the panel is what actually starts it, whatever
+# this flag says. No TUN device, NET_ADMIN, or ip_forward is needed for it.
+if [ "$XUI_ENABLE_DNSTUNNEL" = "true" ]; then
+    echo "XUI_ENABLE_DNSTUNNEL=true: DNS Tunnel runs in the panel process; create a dnstunnel inbound in the panel and make sure 53/udp and 53/tcp are published and the subdomain is delegated (NS/A records)" >&2
+fi
+
 # Run x-ui
 exec /app/x-ui

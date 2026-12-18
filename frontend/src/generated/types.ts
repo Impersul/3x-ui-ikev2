@@ -594,8 +594,10 @@ export interface Client {
   clientHostRuleIds?: number[];
   comment: string;
   created_at?: number;
+  dnstunnelRotate?: number;
   email: string;
   enable: boolean;
+  engines?: DnstunnelEngines | null;
   expiryTime: number;
   flow?: string;
   forwardedPorts?: string | null;
@@ -850,6 +852,12 @@ export interface DetachSelectionResult {
   errors: number;
   nodePending?: boolean;
   skipped: number;
+}
+
+export interface DnstunnelEngines {
+  cotten?: boolean | null;
+  masterdns?: boolean | null;
+  soar?: boolean | null;
 }
 
 export interface ExternalLinkInput {

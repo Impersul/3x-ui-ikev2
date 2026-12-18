@@ -73,6 +73,7 @@ ENV XUI_MAIN_FOLDER="/app"
 ENV XUI_ENABLE_FAIL2BAN="true"
 ENV XUI_ENABLE_IKEV2="false"
 ENV XUI_ENABLE_OPENVPN="false"
+ENV XUI_ENABLE_DNSTUNNEL="false"
 ENV XUI_DB_TYPE=""
 ENV XUI_DB_DSN=""
 EXPOSE 2053
@@ -80,6 +81,9 @@ EXPOSE 500/udp 4500/udp
 # OpenVPN default port; publish your configured UDP port instead if the
 # inbound uses UDP or a custom port.
 EXPOSE 443/tcp
+# DNS Tunnel runs inside the panel process; publish both 53/udp and
+# 53/tcp and delegate a subdomain to this host (NS/A records, see README).
+EXPOSE 53/udp 53/tcp
 VOLUME [ "/etc/x-ui" ]
 CMD [ "./x-ui" ]
 ENTRYPOINT [ "/app/DockerEntrypoint.sh" ]

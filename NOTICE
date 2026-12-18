@@ -1,0 +1,15 @@
+3x-ui-ikev2 DNS Tunnel inbound engines:
+
+- Lantern Soar v0.2.6 (Apache-2.0), https://github.com/getlantern/soar
+  — see licenses/soar-LICENSE.txt. Used unmodified as a Go library.
+- CottenDNS at WhiteDNS/CottenDNS commit 5e2a9045e0fb (MIT),
+  https://github.com/WhiteDNS/CottenDNS — see
+  licenses/cotten-LICENSE.txt. Used unmodified as a Go library
+  (normal mode; CottenMax not enabled).
+- MasterDnsVPN at masterking32/MasterDnsVPN commit acbf1c61f907
+  (MIT), https://github.com/masterking32/MasterDnsVPN — see
+  licenses/masterdns-LICENSE.txt. Vendored in
+  third_party/masterdnsvpn-go with the embedded-server patch in
+  patches/masterdns-acbf1c61f907-embedded.patch (carried from
+  WhiteDNS); regenerate/verify with
+  scripts/prepare_masterdns_engine.py.

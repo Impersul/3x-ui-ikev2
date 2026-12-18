@@ -1276,6 +1276,12 @@ func validateClientProtocolCredentials(protocol model.Protocol, client model.Cli
 		if client.AdTag != "" && !model.ValidMtprotoAdTag(client.AdTag) {
 			return common.NewError("mtproto client ad tag must be 32 hex characters")
 		}
+	case model.Dnstunnel:
+		// Identity is zone+key derived from the client ID; no
+		// password is used by the protocol.
+		if client.ID == "" {
+			return common.NewError("soar client requires an ID")
+		}
 	case model.IKEv2:
 		if client.Password == "" {
 			return common.NewError("ikev2 client requires a password")

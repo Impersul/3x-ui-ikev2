@@ -20,6 +20,7 @@ const MULTI_USER_PROTOCOLS = new Set([
   'masque',
   'ikev2',
   'openvpn',
+  'dnstunnel',
 ]);
 
 interface BulkDetachInboundsModalProps {

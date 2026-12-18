@@ -110,6 +110,9 @@ jobs:
           cp x-ui.service.arch x-ui/
           cp x-ui.service.rhel x-ui/
           cp x-ui.sh x-ui/
+          # DNS Tunnel engine licenses/attribution (Soar/Cotten/MasterDNS)
+          cp NOTICE x-ui/
+          cp -r licenses x-ui/
           mv x-ui/xui-release x-ui/x-ui
           mkdir x-ui/bin
           cd x-ui/bin
@@ -281,6 +284,8 @@ jobs:
           $retry = @{ MaximumRetryCount = 5; RetryIntervalSec = 10 }
           mkdir x-ui
           Copy-Item xui-release.exe x-ui\3x-ui.exe
+          Copy-Item NOTICE x-ui\
+          Copy-Item -Path licenses -Destination x-ui\licenses -Recurse
           mkdir x-ui\bin
           cd x-ui\bin
 

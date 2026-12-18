@@ -547,6 +547,7 @@ func (s *ClientService) bulkAttachBatchedNonTunnel(
 				inboundSvc.applyLocalMtproto(ap.inbound.Id)
 				inboundSvc.applyLocalIkev2(ap.inbound.Id)
 				inboundSvc.applyLocalOpenvpn(ap.inbound.Id)
+				inboundSvc.applyLocalDnstunnel(ap.inbound.Id)
 			} else if ap.inbound.Protocol == model.TUIC {
 				inboundSvc.applyLocalTuic(ap.inbound.Id)
 			} else {
@@ -1395,6 +1396,7 @@ func (s *ClientService) bulkAdjustInboundClients(
 			inboundSvc.applyLocalMtproto(oldInbound.Id)
 			inboundSvc.applyLocalIkev2(oldInbound.Id)
 			inboundSvc.applyLocalOpenvpn(oldInbound.Id)
+			inboundSvc.applyLocalDnstunnel(oldInbound.Id)
 		}
 		if oldInbound.NodeID != nil && !flowChanged && len(foundEmails) <= nodeBulkPushThreshold {
 			rt, push, _, perr := inboundSvc.nodePushPlan(oldInbound)
@@ -2243,6 +2245,7 @@ func (s *ClientService) bulkCreate(inboundSvc *InboundService, payloads []Client
 						inboundSvc.applyLocalMtproto(wp.inbound.Id)
 						inboundSvc.applyLocalIkev2(wp.inbound.Id)
 						inboundSvc.applyLocalOpenvpn(wp.inbound.Id)
+						inboundSvc.applyLocalDnstunnel(wp.inbound.Id)
 					case model.AmneziaWG:
 						inboundSvc.applyLocalAmneziaWG(wp.inbound.Id)
 					case model.TUIC:
@@ -2985,6 +2988,7 @@ func (s *ClientService) bulkSetEnableBatchedLocal(
 				inboundSvc.applyLocalMtproto(ep.inbound.Id)
 				inboundSvc.applyLocalIkev2(ep.inbound.Id)
 				inboundSvc.applyLocalOpenvpn(ep.inbound.Id)
+				inboundSvc.applyLocalDnstunnel(ep.inbound.Id)
 			case model.AmneziaWG:
 				inboundSvc.applyLocalAmneziaWG(ep.inbound.Id)
 			case model.TUIC:
@@ -3059,6 +3063,7 @@ func applyBulkSidecar(inboundSvc *InboundService, inboundId int, protocol model.
 		inboundSvc.applyLocalMtproto(inboundId)
 		inboundSvc.applyLocalIkev2(inboundId)
 		inboundSvc.applyLocalOpenvpn(inboundId)
+		inboundSvc.applyLocalDnstunnel(inboundId)
 	case model.AmneziaWG:
 		inboundSvc.applyLocalAmneziaWG(inboundId)
 	case model.TUIC:

@@ -1,0 +1,25 @@
+{
+  "protocol": "dnstunnel",
+  "settings": {
+    "allowPorts": [80, 443],
+    "allowPrivate": false,
+    "baseZone": "tunnel.example.com",
+    "clients": [
+      {
+        "dnstunnelRotate": 0,
+        "email": "user1",
+        "enable": true,
+        "engines": { "cotten": true, "masterdns": true, "soar": true },
+        "id": "dnstunneluser1",
+        "password": "dnstunnelpass123"
+      }
+    ],
+    "cottenMaxSessions": 64,
+    "engines": { "cotten": true, "masterdns": true, "soar": true },
+    "masterdnsMaxSessions": 64,
+    "maxSessions": 64,
+    "maxStreams": 64,
+    "nameserverHost": "ns.example.com",
+    "resolvers": ["1.1.1.1", "8.8.8.8"]
+  }
+}

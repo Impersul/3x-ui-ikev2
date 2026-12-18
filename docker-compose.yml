@@ -41,6 +41,14 @@ services:
       # /dev/net/tun device above, publish the port below, and keep the
       # ip_forward sysctl. NET_ADMIN above is required.
       XUI_ENABLE_OPENVPN: "false"
+      # DNS Tunnel: runs inside the panel process, so this flag only
+      # makes the entrypoint print a reminder -- it does not gate the
+      # inbound. To use DNS Tunnel, create a dnstunnel inbound in the panel, uncomment
+      # the 53/udp + 53/tcp ports below, and delegate a subdomain to this
+      # host (NS/A records, see README). No TUN device, extra cap, or
+      # ip_forward sysctl is needed for DNS Tunnel. Note the host's own port 53
+      # must be free to publish (e.g. no systemd-resolved stub conflict).
+      XUI_ENABLE_DNSTUNNEL: "false"
       # Memory tuning. The panel keeps RAM low via GOGC + periodic release; it no
       # longer sets a soft limit from total host RAM (no benefit, risks GC thrash).
       # XUI_GOGC: "75"              # lower = less RAM, slightly more CPU; GOGC env overrides
@@ -70,6 +78,10 @@ services:
       # OpenVPN, used when XUI_ENABLE_OPENVPN=true (default 443/tcp;
       # change to your configured port, and /udp if the inbound is UDP):
       # - "443:443"
+      # DNS Tunnel, used when a dnstunnel inbound exists in the panel;
+      # both protocols are required:
+      # - "53:53/udp"
+      # - "53:53/tcp"
     restart: unless-stopped
 
   postgres:

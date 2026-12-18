@@ -79,6 +79,7 @@ import {
   MtprotoFields,
   Ikev2Fields,
   OpenvpnFields,
+  DnstunnelFields,
   ShadowsocksFields,
   TuicFields,
   TunFields,
@@ -104,7 +105,10 @@ import SniffingTab from './SniffingTab';
 import type { DBInbound } from '@/models/dbinbound';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
 
-const PROTOCOL_OPTIONS = Object.values(Protocols).map((p) => ({ value: p, label: p }));
+const PROTOCOL_OPTIONS = Object.values(Protocols).map((p) => ({
+  value: p,
+  label: p === Protocols.DNSTUNNEL ? 'DNS Tunnel' : p,
+}));
 const SHARE_ADDR_STRATEGIES = ['node', 'listen', 'custom'] as const;
 const SHARE_ADDR_HOSTNAME_RE =
   /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
@@ -319,7 +323,8 @@ export default function InboundFormModal({
     protocol !== Protocols.TUNNEL &&
     protocol !== Protocols.TUIC &&
     protocol !== Protocols.IKEV2 &&
-    protocol !== Protocols.OPENVPN;
+    protocol !== Protocols.OPENVPN &&
+    protocol !== Protocols.DNSTUNNEL;
 
   const wPort = useWatch({ control, name: 'port' });
   const wListen = (useWatch({ control, name: 'listen' }) ?? '') as string;
@@ -548,7 +553,8 @@ export default function InboundFormModal({
     if (
       protocol === Protocols.MTPROTO ||
       protocol === Protocols.IKEV2 ||
-      protocol === Protocols.OPENVPN
+      protocol === Protocols.OPENVPN ||
+      protocol === Protocols.DNSTUNNEL
     ) {
       if (current !== 'listen') setV('shareAddrStrategy', 'listen');
       if (getV('shareAddr')) setV('shareAddr', '');
@@ -614,6 +620,11 @@ export default function InboundFormModal({
         // settings, and TCP 443 is the default clients dial.
         setV('streamSettings', { security: 'none' });
         setV('port', 443);
+      } else if (next === Protocols.DNSTUNNEL) {
+        // The DNS Tunnel daemon owns the DNS listener outside Xray: no stream
+        // settings, and UDP/TCP 53 is the port clients dial.
+        setV('streamSettings', { security: 'none' });
+        setV('port', 53);
       } else if (next === Protocols.WIREGUARD || next === Protocols.TUNNEL) {
         setV('streamSettings', { security: 'none' });
       } else {
@@ -778,7 +789,8 @@ export default function InboundFormModal({
 
       {protocol !== Protocols.MTPROTO &&
         protocol !== Protocols.IKEV2 &&
-        protocol !== Protocols.OPENVPN && (
+        protocol !== Protocols.OPENVPN &&
+        protocol !== Protocols.DNSTUNNEL && (
           <>
             <FormField
               name="shareAddrStrategy"
@@ -964,6 +976,8 @@ export default function InboundFormModal({
       {protocol === Protocols.IKEV2 && <Ikev2Fields />}
 
       {protocol === Protocols.OPENVPN && <OpenvpnFields />}
+
+      {protocol === Protocols.DNSTUNNEL && <DnstunnelFields />}
 
       {protocol === Protocols.SHADOWSOCKS && <ShadowsocksFields isSSWith2022={isSSWith2022} />}
 
@@ -1359,6 +1373,7 @@ export default function InboundFormModal({
                     Protocols.MASQUE,
                     Protocols.IKEV2,
                     Protocols.OPENVPN,
+                    Protocols.DNSTUNNEL,
                   ] as string[]
                 ).includes(protocol) ||
                 isFallbackHost ||

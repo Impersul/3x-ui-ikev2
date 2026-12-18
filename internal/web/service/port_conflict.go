@@ -31,6 +31,9 @@ func inboundTransports(protocol model.Protocol, streamSettings, settings string)
 		return transportUDP
 	case model.MTProto:
 		return transportTCP
+	case model.Dnstunnel:
+		// Soar owns both transports on its port (UDP+TCP 53).
+		return transportTCP | transportUDP
 	case model.OpenVPN:
 		// Transport lives in settings; tcp is the default, so a udp
 		// OpenVPN inbound may share its port with a tcp one (and with
