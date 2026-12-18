@@ -38,8 +38,8 @@ exports[`InboundSettingsSchema fixtures > parses dnstunnel-basic byte-stably 1`]
       "soar": true,
     },
     "masterdnsMaxSessions": 64,
-    "maxSessions": 64,
-    "maxStreams": 64,
+    "maxSessions": 1024,
+    "maxStreams": 128,
     "nameserverHost": "ns.example.com",
     "resolvers": [
       "1.1.1.1",

@@ -18,9 +18,8 @@ const (
 	dnsTypeAAAA = 28
 	dnsClassIN  = 1
 
-	rcodeOK       = 0
-	rcodeNXDomain = 3
-	rcodeRefused  = 5
+	rcodeOK      = 0
+	rcodeRefused = 5
 )
 
 // dnsQuestion is the parsed first question of a DNS message.
@@ -129,6 +128,12 @@ func appendDNSName(dst []byte, name string) []byte {
 // compression pointer to the question name). Authoritative bit set:
 // this listener is the authority for its zones.
 func dnsAnswer(msg []byte, q dnsQuestion, rcode byte, answers [][]byte) []byte {
+	return dnsAnswerSections(msg, q, rcode, answers, nil)
+}
+
+// dnsAnswerSections is dnsAnswer with an authority section (SOA for
+// NODATA answers, mirroring WhiteDNS dnsControl).
+func dnsAnswerSections(msg []byte, q dnsQuestion, rcode byte, answers, authority [][]byte) []byte {
 	out := make([]byte, 0, 512)
 	out = binary.BigEndian.AppendUint16(out, q.id)
 	flags := uint16(0x8400) // QR + AA
@@ -139,13 +144,49 @@ func dnsAnswer(msg []byte, q dnsQuestion, rcode byte, answers [][]byte) []byte {
 	out = binary.BigEndian.AppendUint16(out, flags)
 	out = binary.BigEndian.AppendUint16(out, 1)
 	out = binary.BigEndian.AppendUint16(out, uint16(len(answers)))
-	out = binary.BigEndian.AppendUint16(out, 0)
+	out = binary.BigEndian.AppendUint16(out, uint16(len(authority)))
 	out = binary.BigEndian.AppendUint16(out, 0)
 	out = append(out, msg[12:q.questionEnd]...)
 	for _, a := range answers {
 		out = append(out, a...)
 	}
+	for _, a := range authority {
+		out = append(out, a...)
+	}
 	return out
+}
+
+// soaRecord builds the zone SOA owned by owner (apex pointer when
+// owner is empty, explicit name otherwise — NODATA authority for
+// names under the zone must name the zone, not the queried name).
+func soaRecord(owner, baseZone, nameserverHost string) []byte {
+	rdata := appendDNSName(nil, nameserverHost)
+	rdata = appendDNSName(rdata, "hostmaster."+baseZone)
+	// serial, refresh, retry, expire, minimum
+	for _, v := range []uint32{1, 300, 60, 3600, 30} {
+		rdata = binary.BigEndian.AppendUint32(rdata, v)
+	}
+	if owner == "" {
+		return dnsRecord(dnsTypeSOA, 30, rdata)
+	}
+	out := appendDNSName(nil, owner)
+	out = binary.BigEndian.AppendUint16(out, dnsTypeSOA)
+	out = binary.BigEndian.AppendUint16(out, dnsClassIN)
+	out = binary.BigEndian.AppendUint32(out, 30)
+	out = binary.BigEndian.AppendUint16(out, uint16(len(rdata)))
+	return append(out, rdata...)
+}
+
+// nodataAnswer is the in-zone negative answer: NOERROR, no answers,
+// SOA in authority. REFUSED/NXDOMAIN inside our own zone makes
+// resolvers mark this server lame for every account (WhiteDNS
+// dnsControl behavior, mirrored deliberately).
+func nodataAnswer(msg []byte, q dnsQuestion, baseZone, nameserverHost string) []byte {
+	owner := baseZone
+	if q.qname == baseZone {
+		owner = ""
+	}
+	return dnsAnswerSections(msg, q, rcodeOK, nil, [][]byte{soaRecord(owner, baseZone, nameserverHost)})
 }
 
 func dnsRecord(qtype uint16, ttl uint32, rdata []byte) []byte {
@@ -158,9 +199,11 @@ func dnsRecord(qtype uint16, ttl uint32, rdata []byte) []byte {
 }
 
 // controlAnswer answers the non-tunnel queries a delegated zone must
-// serve: NS/SOA at the zone apex (and SOA for names under it), NODATA
-// for other types at known names. Returns nil when the query is not a
-// control query for this zone.
+// serve, mirroring WhiteDNS dnsControl: NS and SOA only at the zone
+// apex, NODATA+SOA authority for everything else inside the zone
+// (including NS/SOA below the apex and other types at the apex / NS
+// host — the NS host address lives in the parent zone / glue, we do
+// not invent one). Returns nil outside the zone.
 func controlAnswer(msg []byte, q dnsQuestion, baseZone, nameserverHost string) []byte {
 	apex := q.qname == baseZone
 	nsHost := q.qname == nameserverHost
@@ -168,26 +211,13 @@ func controlAnswer(msg []byte, q dnsQuestion, baseZone, nameserverHost string) [
 	if !apex && !nsHost && !under {
 		return nil
 	}
-	soa := func() []byte {
-		rdata := appendDNSName(nil, nameserverHost)
-		rdata = appendDNSName(rdata, "hostmaster."+baseZone)
-		// serial, refresh, retry, expire, minimum
-		for _, v := range []uint32{1, 7200, 3600, 1209600, 300} {
-			rdata = binary.BigEndian.AppendUint32(rdata, v)
-		}
-		return dnsRecord(dnsTypeSOA, 300, rdata)
-	}
 	switch {
-	case (apex || under) && q.qtype == dnsTypeNS:
-		return dnsAnswer(msg, q, rcodeOK, [][]byte{dnsRecord(dnsTypeNS, 300, appendDNSName(nil, nameserverHost))})
-	case (apex || under) && q.qtype == dnsTypeSOA:
-		return dnsAnswer(msg, q, rcodeOK, [][]byte{soa()})
-	case apex || nsHost:
-		// Known name, no data of this type (incl. A/AAAA for the NS
-		// host: its address lives in the parent zone / glue, we do
-		// not invent one). NODATA with SOA in authority would need
-		// an authority section; plain empty answer is understood.
-		return dnsAnswer(msg, q, rcodeOK, nil)
+	case apex && q.qtype == dnsTypeNS:
+		return dnsAnswer(msg, q, rcodeOK, [][]byte{dnsRecord(dnsTypeNS, 30, appendDNSName(nil, nameserverHost))})
+	case apex && q.qtype == dnsTypeSOA:
+		return dnsAnswer(msg, q, rcodeOK, [][]byte{soaRecord("", baseZone, nameserverHost)})
+	case q.qtype == dnsTypeNS || q.qtype == dnsTypeSOA || apex || nsHost:
+		return nodataAnswer(msg, q, baseZone, nameserverHost)
 	}
 	return nil
 }

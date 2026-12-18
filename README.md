@@ -151,7 +151,9 @@ allows it. Put resolvers that actually answer on your clients'
 networks in the inbound's Resolvers field — public defaults are
 blocked on some networks. After changing country, preset, or
 resolvers, delete the old Soar profile in the app and re-import the
-client's link.
+client's link. Soar itself is UDP-only (TCP 53 serves CottenDNS /
+MasterDNS and control answers); unknown names inside the delegated
+zone get NODATA answers so resolvers do not mark the server lame.
 
 ---
 

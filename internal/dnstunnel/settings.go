@@ -164,8 +164,12 @@ func (s Settings) WithDefaults() Settings {
 		s.AllowPorts = []int{80, 443}
 	}
 	s.Engines = s.Engines.WithDefaults()
-	if s.MaxSessions == 0 {
-		s.MaxSessions = 64
+	// 64 was the pre-v3.12.6 default stored into every inbound's
+	// JSON; heal it (and absent) to the raised default so existing
+	// inbounds pick it up without a re-save. Any other explicit
+	// value is the operator's and is left alone.
+	if s.MaxSessions == 0 || s.MaxSessions == 64 {
+		s.MaxSessions = 1024
 	}
 	if s.CottenMaxSessions == 0 {
 		s.CottenMaxSessions = 64
@@ -173,8 +177,8 @@ func (s Settings) WithDefaults() Settings {
 	if s.MasterdnsMaxSessions == 0 {
 		s.MasterdnsMaxSessions = 64
 	}
-	if s.MaxStreams == 0 {
-		s.MaxStreams = 64
+	if s.MaxStreams == 0 || s.MaxStreams == 64 {
+		s.MaxStreams = 128
 	}
 	// Empty means a pre-existing inbound saved before these fields
 	// existed: defaulting here gives it the IR/stability profile on
@@ -223,8 +227,8 @@ func (s Settings) Validate() error {
 			return fmt.Errorf("dnstunnel: allowPorts entry %d out of range 1-65535", p)
 		}
 	}
-	if s.MaxSessions < 1 || s.MaxSessions > 1024 {
-		return errors.New("dnstunnel: maxSessions must be 1-1024")
+	if s.MaxSessions < 1 || s.MaxSessions > 32768 {
+		return errors.New("dnstunnel: maxSessions must be 1-32768")
 	}
 	if s.CottenMaxSessions < 1 || s.CottenMaxSessions > 65535 {
 		return errors.New("dnstunnel: cottenMaxSessions must be 1-65535")

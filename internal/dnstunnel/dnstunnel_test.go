@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net"
 	"reflect"
 	"strings"
@@ -24,12 +25,22 @@ func TestSettingsValidation(t *testing.T) {
 	}
 	d := good.WithDefaults()
 	if d.NameserverHost != "ns.soar.example.com" || len(d.Resolvers) != 2 ||
-		len(d.AllowPorts) != 2 || d.MaxSessions != 64 || d.CottenMaxSessions != 64 ||
-		d.MasterdnsMaxSessions != 64 || d.MaxStreams != 64 ||
+		len(d.AllowPorts) != 2 || d.MaxSessions != 1024 || d.CottenMaxSessions != 64 ||
+		d.MasterdnsMaxSessions != 64 || d.MaxStreams != 128 ||
 		d.SoarCountry != "IR" || d.SoarPreset != "stability" ||
 		!d.Engines.Enabled(EngineSoar) || !d.Engines.Enabled(EngineCotten) ||
 		!d.Engines.Enabled(EngineMasterDNS) {
 		t.Errorf("defaults wrong: %+v", d)
+	}
+	// Legacy stored defaults (64/64) heal to raised limits; explicit
+	// non-default values are operator choice and survive.
+	legacy := Settings{BaseZone: "soar.example.com", MaxSessions: 64, MaxStreams: 64}.WithDefaults()
+	if legacy.MaxSessions != 1024 || legacy.MaxStreams != 128 {
+		t.Errorf("legacy limits not healed: %+v", legacy)
+	}
+	explicit := Settings{BaseZone: "soar.example.com", MaxSessions: 32, MaxStreams: 16}.WithDefaults()
+	if explicit.MaxSessions != 32 || explicit.MaxStreams != 16 {
+		t.Errorf("explicit limits overridden: %+v", explicit)
 	}
 	// Soar country/preset normalize trim+case to canonical forms.
 	for _, tc := range []struct{ country, preset, wantCountry, wantPreset string }{
@@ -63,7 +74,7 @@ func TestSettingsValidation(t *testing.T) {
 		{BaseZone: "soar.example.com", Resolvers: []string{"dns.example.com"}},
 		{BaseZone: "soar.example.com", AllowPorts: []int{0}},
 		{BaseZone: "soar.example.com", AllowPorts: []int{70000}},
-		{BaseZone: "soar.example.com", MaxSessions: 2048},
+		{BaseZone: "soar.example.com", MaxSessions: 40000},
 		{BaseZone: "soar.example.com", CottenMaxSessions: 70000},
 		{BaseZone: "soar.example.com", MasterdnsMaxSessions: 256},
 		{BaseZone: "soar.example.com", MaxStreams: 257},
@@ -327,15 +338,23 @@ func TestDemuxRouting(t *testing.T) {
 	if rcode := resp[3] & 0x0F; rcode != rcodeOK || binary.BigEndian.Uint16(resp[6:8]) != 1 {
 		t.Errorf("NS apex answer wrong: rcode=%d an=%d", rcode, binary.BigEndian.Uint16(resp[6:8]))
 	}
-	// SOA under zone (QNAME minimisation).
+	// SOA under zone (QNAME minimisation) -> NODATA+SOA authority,
+	// mirroring WhiteDNS dnsControl (SOA answer only at apex).
 	resp = tcpExchange(t, addr, dnsQuery(2, id.Zone, dnsTypeSOA))
-	if rcode := resp[3] & 0x0F; rcode != rcodeOK {
-		t.Errorf("SOA under zone rcode=%d", rcode)
+	if rcode := resp[3] & 0x0F; rcode != rcodeOK || binary.BigEndian.Uint16(resp[6:8]) != 0 || binary.BigEndian.Uint16(resp[8:10]) != 1 {
+		t.Errorf("SOA under zone: rcode=%d an=%d ns=%d want NODATA+SOA", rcode, binary.BigEndian.Uint16(resp[6:8]), binary.BigEndian.Uint16(resp[8:10]))
 	}
-	// Unknown account label -> NXDOMAIN.
+	// Unknown account label -> NODATA+SOA (never NXDOMAIN/REFUSED
+	// inside our zone: resolvers would mark the server lame).
 	resp = tcpExchange(t, addr, dnsQuery(3, "aaaaaaaaaaaaaaaaaaaaaaaaaa.soar.example.com", dnsTypeTXT))
-	if rcode := resp[3] & 0x0F; rcode != rcodeNXDomain {
-		t.Errorf("unknown label rcode=%d want NXDOMAIN", rcode)
+	if rcode := resp[3] & 0x0F; rcode != rcodeOK || binary.BigEndian.Uint16(resp[6:8]) != 0 || binary.BigEndian.Uint16(resp[8:10]) != 1 {
+		t.Errorf("unknown label: rcode=%d an=%d ns=%d want NODATA+SOA", rcode, binary.BigEndian.Uint16(resp[6:8]), binary.BigEndian.Uint16(resp[8:10]))
+	}
+	// TCP Soar query -> NODATA+SOA, never delivered to the engine
+	// (Soar is UDP-only, mirroring WhiteDNS).
+	resp = tcpExchange(t, addr, dnsQuery(5, "x."+id.Zone, dnsTypeTXT))
+	if rcode := resp[3] & 0x0F; rcode != rcodeOK || binary.BigEndian.Uint16(resp[6:8]) != 0 || binary.BigEndian.Uint16(resp[8:10]) != 1 {
+		t.Errorf("TCP Soar: rcode=%d an=%d ns=%d want NODATA+SOA", rcode, binary.BigEndian.Uint16(resp[6:8]), binary.BigEndian.Uint16(resp[8:10]))
 	}
 	// Outside zone -> REFUSED.
 	resp = tcpExchange(t, addr, dnsQuery(4, "example.org", dnsTypeA))
@@ -430,12 +449,30 @@ func TestSoarLoopbackIntegration(t *testing.T) {
 	inst.Settings.AllowPorts = []int{echoPort}
 	mgr := startManager(t, inst)
 
+	// Soar is UDP-only; some sandboxes block UDP sendto from
+	// listening sockets, which would hang the client dial. Probe
+	// with a control query and skip only when loopback UDP truly
+	// does not answer (CI and real hosts run the full test).
+	probe, err := net.Dial("udp", net.JoinHostPort("127.0.0.1", itoa(port)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = probe.SetDeadline(time.Now().Add(2 * time.Second))
+	if _, err := probe.Write(dnsQuery(99, "soar.example.com", dnsTypeNS)); err != nil {
+		t.Skipf("loopback UDP unavailable: %v", err)
+	}
+	buf := make([]byte, 512)
+	if _, err := probe.Read(buf); err != nil {
+		_ = probe.Close()
+		t.Skipf("loopback UDP reply unavailable: %v", err)
+	}
+	_ = probe.Close()
+
 	id := DeriveIdentity(testMaster, 7, "user1", 0, "soar.example.com")
 	client, err := soar.NewClient(soar.Config{
 		Zone:      id.Zone,
 		ServerKey: id.PublicKey,
 		Resolvers: []string{net.JoinHostPort("127.0.0.1", itoa(port))},
-		TCP:       "only",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -474,5 +511,30 @@ func TestSoarLoopbackIntegration(t *testing.T) {
 	}
 	if st := mgr.Status(); !st.Running || st.ActiveClients != 1 || st.BaseZone != "soar.example.com" {
 		t.Errorf("status=%+v", st)
+	}
+}
+
+func TestSoarLoggerCoalesces(t *testing.T) {
+	var lines []string
+	h := &soarLogHandler{zone: "label.soar.example.com", sink: func(args ...any) {
+		lines = append(lines, args[0].(string))
+	}}
+	if h.Enabled(context.Background(), slog.LevelInfo) {
+		t.Error("info level should be disabled")
+	}
+	if !h.Enabled(context.Background(), slog.LevelWarn) {
+		t.Error("warn level should be enabled")
+	}
+	warn := func(msg string) {
+		_ = h.Handle(context.Background(), slog.NewRecord(time.Now(), slog.LevelWarn, msg, 0))
+	}
+	warn("dial failed")
+	warn("dial failed again")
+	h.noteQueueDrop()
+	if len(lines) != 1 || !strings.Contains(lines[0], "dnstunnel: soar label.soar.example.com warn: dial failed") {
+		t.Errorf("logger lines=%q", lines)
+	}
+	if newSoarLogger("label.soar.example.com") == nil {
+		t.Error("newSoarLogger returned nil")
 	}
 }

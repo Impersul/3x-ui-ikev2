@@ -460,10 +460,10 @@ export function createDefaultDnstunnelInboundSettings(): DnstunnelInboundSetting
     engines: { soar: true, cotten: true, masterdns: true },
     soarCountry: 'IR',
     soarPreset: 'stability',
-    maxSessions: 64,
+    maxSessions: 1024,
     cottenMaxSessions: 64,
     masterdnsMaxSessions: 64,
-    maxStreams: 64,
+    maxStreams: 128,
     clients: [],
   };
 }

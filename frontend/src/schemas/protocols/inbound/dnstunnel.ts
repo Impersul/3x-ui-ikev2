@@ -70,10 +70,10 @@ export const DnstunnelInboundSettingsSchema = z.object({
   engines: DnstunnelEnginesSchema.default({ soar: true, cotten: true, masterdns: true }),
   soarCountry: z.enum(DNSTUNNEL_SOAR_COUNTRIES).default('IR'),
   soarPreset: z.enum(DNSTUNNEL_SOAR_PRESETS).default('stability'),
-  maxSessions: z.number().int().min(0).default(64),
+  maxSessions: z.number().int().min(0).default(1024),
   cottenMaxSessions: z.number().int().min(0).default(64),
   masterdnsMaxSessions: z.number().int().min(0).max(255).default(64),
-  maxStreams: z.number().int().min(0).default(64),
+  maxStreams: z.number().int().min(0).default(128),
   clients: z.array(DnstunnelClientSchema).default([]),
 });
 export type DnstunnelInboundSettings = z.infer<typeof DnstunnelInboundSettingsSchema>;

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"runtime"
 	"sort"
@@ -63,12 +64,6 @@ type Manager struct {
 	udp    net.PacketConn
 	tcp    net.Listener
 	cancel context.CancelFunc
-	// tcpRoutes maps a TCP client's remote address to its connection
-	// so virtual PacketConn replies find their way back. UDP replies
-	// go straight out the shared socket.
-	tcpMu      sync.Mutex
-	tcpRoutes  map[string]net.Conn
-	tcpReplies map[string]func([]byte)
 
 	clients  map[string]*clientRuntime // by zone label
 	counters map[string]*counter       // by email
@@ -95,6 +90,7 @@ type clientRuntime struct {
 	settings Settings
 	egress   *egress
 	vpc      *virtualPacketConn // Soar only
+	soarLog  *soarLogHandler    // coalesced Soar diagnostics sink
 	cotten   *cotten.Server
 	master   *masterdns.Server
 	cancel   context.CancelFunc
@@ -260,6 +256,65 @@ func runtimeFP(inst *Instance, c Client) string {
 		s.AllowPorts, s.AllowPrivate, s.MaxSessions, s.CottenMaxSessions, s.MasterdnsMaxSessions, s.MaxStreams)
 }
 
+// soarLogHandler forwards Soar engine diagnostics (warnings/errors)
+// into the panel log with a dnstunnel prefix, coalesced to at most
+// one line per 10s per runtime so a noisy resolver path cannot flood
+// the journal. Attributes are rendered as key=value; engine attrs
+// carry addresses/errors only, never keys or query payloads.
+type soarLogHandler struct {
+	zone string
+	mu   sync.Mutex
+	last time.Time
+	// sink is logger.Warning in production; tests capture lines.
+	sink func(args ...any)
+}
+
+func newSoarLogger(zone string) *slog.Logger {
+	return slog.New(&soarLogHandler{zone: zone, sink: logger.Warning})
+}
+
+// noteQueueDrop logs a Soar queue-full drop through the same
+// coalescing handler (at most one line per 10s per runtime).
+func (h *soarLogHandler) noteQueueDrop() {
+	if h == nil {
+		return
+	}
+	_ = h.Handle(context.Background(), slog.NewRecord(time.Now(), slog.LevelWarn, "query queue full, dropping (resolver retries)", 0))
+}
+
+func (h *soarLogHandler) Enabled(_ context.Context, level slog.Level) bool {
+	return level >= slog.LevelWarn
+}
+
+func (h *soarLogHandler) Handle(_ context.Context, r slog.Record) error {
+	h.mu.Lock()
+	if time.Since(h.last) < 10*time.Second {
+		h.mu.Unlock()
+		return nil
+	}
+	h.last = time.Now()
+	h.mu.Unlock()
+	var sb strings.Builder
+	sb.WriteString("dnstunnel: soar ")
+	sb.WriteString(h.zone)
+	sb.WriteString(" ")
+	sb.WriteString(strings.ToLower(r.Level.String()))
+	sb.WriteString(": ")
+	sb.WriteString(r.Message)
+	r.Attrs(func(a slog.Attr) bool {
+		sb.WriteString(" ")
+		sb.WriteString(a.Key)
+		sb.WriteString("=")
+		sb.WriteString(a.Value.String())
+		return true
+	})
+	h.sink(sb.String())
+	return nil
+}
+
+func (h *soarLogHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h *soarLogHandler) WithGroup(string) slog.Handler      { return h }
+
 func (m *Manager) startRuntimeLocked(inst *Instance, c Client, id Identity) *clientRuntime {
 	ctx, cancel := context.WithCancel(context.Background())
 	rt := &clientRuntime{
@@ -278,6 +333,7 @@ func (m *Manager) startRuntimeLocked(inst *Instance, c Client, id Identity) *cli
 	rt.egress.setSnapshot(c, inst.Authorize)
 	if c.Engines.Enabled(EngineSoar) {
 		rt.vpc = newVirtualPacketConn(m, m.udp.LocalAddr())
+		rt.soarLog = &soarLogHandler{zone: id.Zone, sink: logger.Warning}
 		cfg := soar.ServerConfig{
 			Zone:            id.Zone,
 			PrivateKey:      id.PrivateKey,
@@ -285,6 +341,7 @@ func (m *Manager) startRuntimeLocked(inst *Instance, c Client, id Identity) *cli
 			MaxSessions:     inst.Settings.MaxSessions,
 			MaxTotalStreams: inst.Settings.MaxStreams,
 			MaxStreams:      inst.Settings.MaxStreams,
+			Logger:          slog.New(rt.soarLog),
 		}
 		go func() {
 			if err := soar.Serve(ctx, rt.vpc, cfg); err != nil && ctx.Err() == nil {
@@ -393,7 +450,6 @@ func (m *Manager) startListenerLocked(desired *Instance) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.udp, m.tcp, m.cancel = udp, tcp, cancel
 	m.clients = make(map[string]*clientRuntime)
-	m.tcpRoutes = make(map[string]net.Conn)
 	m.jobs = make(chan engineJob, 4096)
 	for range min(max(runtime.GOMAXPROCS(0), 2), 8) {
 		go m.engineWorker(ctx, m.jobs)
@@ -420,12 +476,6 @@ func (m *Manager) stopLocked() {
 		_ = m.tcp.Close()
 		m.tcp = nil
 	}
-	m.tcpMu.Lock()
-	for _, conn := range m.tcpRoutes {
-		_ = conn.Close()
-	}
-	m.tcpRoutes = nil
-	m.tcpMu.Unlock()
 	m.listenerFP = ""
 	m.jobs = nil
 }
@@ -631,10 +681,12 @@ func (m *Manager) CollectTraffic() ([]Traffic, []string) {
 
 // routePacket dispatches one DNS message: NS/SOA control answers
 // first, then tunnel payload by engine label — <label>.<base> Soar
-// (UDP only), cot.<label>.<base> CottenDNS, mdns-1.<label>.<base>
-// MasterDNS (UDP+TCP). REFUSED outside the zone, NXDOMAIN for
-// unknown/disabled account labels or disabled engines. reply(nil)
-// drops the query (queue full; resolver retries).
+// (UDP only, mirroring WhiteDNS: TCP Soar queries get NODATA so the
+// client stays on its UDP path), cot.<label>.<base> CottenDNS,
+// mdns-1.<label>.<base> MasterDNS (UDP+TCP). REFUSED outside the
+// zone; NODATA+SOA inside it (unknown/disabled labels, disabled
+// engines, TCP Soar). reply(nil) drops the query (queue full;
+// resolver retries).
 func (m *Manager) routePacket(msg []byte, addr net.Addr, settings Settings, tcp bool, reply func([]byte)) {
 	q, ok := parseDNSQuestion(msg)
 	if !ok {
@@ -649,7 +701,7 @@ func (m *Manager) routePacket(msg []byte, addr net.Addr, settings Settings, tcp 
 			return
 		}
 		if q.qname == base || q.qname == settings.NameserverHost {
-			reply(dnsAnswer(msg, q, rcodeOK, nil))
+			reply(nodataAnswer(msg, q, base, settings.NameserverHost))
 			return
 		}
 	}
@@ -674,20 +726,21 @@ func (m *Manager) routePacket(msg []byte, addr net.Addr, settings Settings, tcp 
 	rt := m.clients[label]
 	m.mu.Unlock()
 	if rt == nil || !rt.client.Engines.Enabled(engine) {
-		reply(dnsAnswer(msg, q, rcodeNXDomain, nil))
+		reply(nodataAnswer(msg, q, base, settings.NameserverHost))
 		return
 	}
 	switch engine {
 	case EngineSoar:
-		// UDP is the normal Soar carrier; TCP queries are also
-		// fed to the same virtual conn (reply routed back over
-		// the originating connection) so clients with TCP:"auto"
-		// fallback work when UDP/53 is filtered.
-		if rt.vpc == nil {
-			reply(dnsAnswer(msg, q, rcodeRefused, nil))
+		// Soar is UDP-only, mirroring WhiteDNS: a TCP Soar query
+		// gets NODATA and is never delivered to the engine, so a
+		// client whose UDP answers look unverified cannot commit
+		// to a TCP path that blackholes on strict operators.
+		if tcp || rt.vpc == nil {
+			reply(nodataAnswer(msg, q, base, settings.NameserverHost))
 			return
 		}
 		if !rt.vpc.deliver(msg, addr) {
+			rt.soarLog.noteQueueDrop()
 			reply(nil)
 		}
 	case EngineCotten, EngineMasterDNS:
@@ -732,20 +785,7 @@ func (m *Manager) serveTCP(ctx context.Context, ln net.Listener, settings Settin
 
 func (m *Manager) serveTCPConn(ctx context.Context, conn net.Conn, settings Settings) {
 	remote := conn.RemoteAddr()
-	m.tcpMu.Lock()
-	if m.tcpRoutes == nil {
-		m.tcpRoutes = make(map[string]net.Conn)
-	}
-	m.tcpRoutes[remote.String()] = conn
-	m.tcpMu.Unlock()
-	defer func() {
-		m.tcpMu.Lock()
-		if m.tcpRoutes[remote.String()] == conn {
-			delete(m.tcpRoutes, remote.String())
-		}
-		m.tcpMu.Unlock()
-		_ = conn.Close()
-	}()
+	defer func() { _ = conn.Close() }()
 	var writeMu sync.Mutex
 	reply := func(ans []byte) {
 		if ans == nil {
@@ -758,11 +798,6 @@ func (m *Manager) serveTCPConn(ctx context.Context, conn net.Conn, settings Sett
 		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		_, _ = conn.Write(append(hdr[:], ans...))
 	}
-	// Stash the reply func on the manager keyed by remote so
-	// virtualPacketConn.WriteTo (called by soar.Serve) reaches this
-	// connection; routePacket's reply covers control answers.
-	m.registerTCPReply(remote.String(), reply)
-	defer m.unregisterTCPReply(remote.String())
 	for {
 		_ = conn.SetReadDeadline(time.Now().Add(2 * time.Minute))
 		var hdr [2]byte
@@ -781,30 +816,9 @@ func (m *Manager) serveTCPConn(ctx context.Context, conn net.Conn, settings Sett
 	}
 }
 
-func (m *Manager) registerTCPReply(key string, reply func([]byte)) {
-	m.tcpMu.Lock()
-	defer m.tcpMu.Unlock()
-	if m.tcpReplies == nil {
-		m.tcpReplies = make(map[string]func([]byte))
-	}
-	m.tcpReplies[key] = reply
-}
-
-func (m *Manager) unregisterTCPReply(key string) {
-	m.tcpMu.Lock()
-	defer m.tcpMu.Unlock()
-	delete(m.tcpReplies, key)
-}
-
-func (m *Manager) tcpReply(key string) func([]byte) {
-	m.tcpMu.Lock()
-	defer m.tcpMu.Unlock()
-	return m.tcpReplies[key]
-}
-
 // virtualPacketConn is one client runtime's view of the shared
-// listener: demuxed queries in, answers out through the real socket
-// (UDP) or the originating TCP connection.
+// listener: demuxed UDP queries in, answers out through the real
+// UDP socket. Soar never rides TCP (see routePacket).
 type virtualPacketConn struct {
 	manager *Manager
 	local   net.Addr
@@ -865,10 +879,6 @@ func (v *virtualPacketConn) ReadFrom(p []byte) (int, net.Addr, error) {
 }
 
 func (v *virtualPacketConn) WriteTo(p []byte, addr net.Addr) (int, error) {
-	if reply := v.manager.tcpReply(addr.String()); reply != nil {
-		reply(append([]byte(nil), p...))
-		return len(p), nil
-	}
 	v.manager.mu.Lock()
 	udp := v.manager.udp
 	v.manager.mu.Unlock()
