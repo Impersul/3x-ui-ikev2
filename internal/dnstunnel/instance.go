@@ -92,7 +92,7 @@ func ParseSettingsClients(raw string) (Settings, map[string]ClientMeta, error) {
 	for _, c := range parsed.Clients {
 		meta[c.Email] = ClientMeta{Rotate: c.DnstunnelRotate, Engines: c.Engines.WithDefaults()}
 	}
-	return parsed.Settings.WithDefaults(), meta, nil
+	return parsed.WithDefaults(), meta, nil
 }
 
 // effectiveEngines ANDs inbound and client engine toggles.
@@ -121,7 +121,7 @@ func InstanceFromInbound(ib *model.Inbound) (Instance, bool) {
 	if err := json.Unmarshal([]byte(ib.Settings), &parsed); err != nil {
 		return Instance{}, false
 	}
-	settings := parsed.Settings.WithDefaults()
+	settings := parsed.WithDefaults()
 	if err := settings.Validate(); err != nil || !settings.Configured() {
 		return Instance{}, false
 	}

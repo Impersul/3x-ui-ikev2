@@ -328,7 +328,7 @@ const (
 	cadenceTuic          = "@every 10s"
 	cadenceIkev2         = "@every 10s"
 	cadenceOpenvpn       = "@every 10s"
-	cadenceDnstunnel          = "@every 10s"
+	cadenceDnstunnel     = "@every 10s"
 	cadenceClientIPScan  = "@every 10s"
 	cadenceNodeHeartbeat = "@every 5s"
 	cadenceNodeTraffic   = "@every 5s"

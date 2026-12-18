@@ -174,7 +174,7 @@ func (s *InboundService) normalizeDnstunnelSettings(inbound *model.Inbound) erro
 			return common.NewError("dnstunnel: invalid settings:", err)
 		}
 	}
-	settings := parsed.Settings.WithDefaults()
+	settings := parsed.WithDefaults()
 	if err := settings.Validate(); err != nil {
 		return err
 	}

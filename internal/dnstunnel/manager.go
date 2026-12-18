@@ -2,7 +2,6 @@ package dnstunnel
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -17,8 +16,9 @@ import (
 	"time"
 
 	cotten "cottendns-go/server"
-	"github.com/getlantern/soar"
 	masterdns "masterdnsvpn-go/server"
+
+	"github.com/getlantern/soar"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 )
@@ -280,7 +280,7 @@ func (m *Manager) startRuntimeLocked(inst *Instance, c Client, id Identity) *cli
 		rt.vpc = newVirtualPacketConn(m, m.udp.LocalAddr())
 		cfg := soar.ServerConfig{
 			Zone:            id.Zone,
-			PrivateKey:      ed25519.PrivateKey(id.PrivateKey),
+			PrivateKey:      id.PrivateKey,
 			Dial:            rt.egress.dial,
 			MaxSessions:     inst.Settings.MaxSessions,
 			MaxTotalStreams: inst.Settings.MaxStreams,
@@ -380,11 +380,12 @@ func (rt *clientRuntime) sessionCount() int {
 
 func (m *Manager) startListenerLocked(desired *Instance) error {
 	addr := net.JoinHostPort(desired.Listen, strconv.Itoa(desired.Port))
-	udp, err := net.ListenPacket("udp", addr)
+	lc := net.ListenConfig{}
+	udp, err := lc.ListenPacket(context.Background(), "udp", addr)
 	if err != nil {
 		return fmt.Errorf("dnstunnel: listen udp %s: %w", addr, err)
 	}
-	tcp, err := net.Listen("tcp", addr)
+	tcp, err := lc.Listen(context.Background(), "tcp", addr)
 	if err != nil {
 		_ = udp.Close()
 		return fmt.Errorf("dnstunnel: listen tcp %s: %w", addr, err)
