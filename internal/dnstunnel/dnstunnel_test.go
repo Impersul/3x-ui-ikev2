@@ -206,12 +206,21 @@ func TestSoarProfilePresets(t *testing.T) {
 	}{
 		// No country/preset stored (pre-existing inbound): the
 		// export must default to IR + stability.
-		{"default IR stability", Settings{BaseZone: "soar.example.com"},
-			want("IR", 101, 512, 32, 8)},
-		{"GLOBAL performance", Settings{BaseZone: "soar.example.com", SoarCountry: "GLOBAL", SoarPreset: "performance"},
-			want("", 253, 1232, 128, 32)},
-		{"IR balanced", Settings{BaseZone: "soar.example.com", SoarCountry: "IR", SoarPreset: "balanced"},
-			want("IR", 180, 896, 64, 16)},
+		{
+			"default IR stability",
+			Settings{BaseZone: "soar.example.com"},
+			want("IR", 101, 512, 32, 8),
+		},
+		{
+			"GLOBAL performance",
+			Settings{BaseZone: "soar.example.com", SoarCountry: "GLOBAL", SoarPreset: "performance"},
+			want("", 253, 1232, 128, 32),
+		},
+		{
+			"IR balanced",
+			Settings{BaseZone: "soar.example.com", SoarCountry: "IR", SoarPreset: "balanced"},
+			want("IR", 180, 896, 64, 16),
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := DeriveIdentity(testMaster, 7, "user1", 0, tc.settings.BaseZone)
