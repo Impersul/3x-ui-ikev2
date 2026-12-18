@@ -1,7 +1,7 @@
 # 3x-ui-ikev2
 
-A personal fork of the 3X-UI panel that adds three inbounds the
-upstream panel does not have:
+A personal fork of the 3X-UI panel that adds three inbounds and a
+panel-to-panel tunnel page the upstream panel does not have:
 
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
   `.mobileconfig` profile, no app needed) and Android (strongSwan app or
@@ -18,6 +18,14 @@ upstream panel does not have:
   and **MasterDNS** — and each client picks its engine and gets a
   link + QR code for its app. Very slow by nature: a last resort, not
   a daily VPN.
+- **EZTunnel tunnels** — connect an Iran entry panel to a foreign
+  exit panel and forward user ports through the tunnel, so client
+  configs point at the Iran domain and the foreign server stays
+  hidden. All EZTunnel transports (TCP, IPv6, WSS/WS, XHTTPS/XHTTP,
+  HTTPS/HTTP, KCP, FEC-UDP, FEC-RAW, GAME, RAW-TUN, Parallax,
+  Mirage), failover with 2–8 carriers behind one user port,
+  pairing-code setup between panels, a simple health page, and a
+  one-button transport test.
 
 IKEv2 and OpenVPN behave like normal panel inbounds: clients are
 managed in the panel (username = client ID, password = client
@@ -75,6 +83,13 @@ Panel + all three:
 XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
 ```
 
+Panel + EZTunnel (downloads the pinned upstream eztunnel binary,
+SHA256-verified, to `/usr/local/bin/eztunnel`):
+
+```bash
+XUI_INSTALL_EZTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+```
+
 The installer sets up IP forwarding (IKEv2/OpenVPN) and opens the
 ports in UFW when UFW is already active. You still need to open the
 ports in your cloud firewall / security group yourself — note the
@@ -88,7 +103,7 @@ protocol, TCP vs UDP matters:
 
 You can also install/repair/check the host side later from the `x-ui`
 menu: item **30** for IKEv2 (strongSwan), item **31** for OpenVPN,
-item **32** for DNS Tunnel.
+item **32** for DNS Tunnel, item **33** for EZTunnel.
 
 In Docker, DNS Tunnel needs no extra device or capability: publish
 `53:53/udp` and `53:53/tcp` (commented examples in
@@ -154,6 +169,43 @@ resolvers, delete the old Soar profile in the app and re-import the
 client's link. Soar itself is UDP-only (TCP 53 serves CottenDNS /
 MasterDNS and control answers); unknown names inside the delegated
 zone get NODATA answers so resolvers do not mark the server lame.
+
+**EZTunnel:** install the binary on both servers (menu **33** or
+`XUI_INSTALL_EZTUNNEL=true`), then Panel → **Tunnels** → Create
+tunnel on the Iran entry panel: pick carriers (first is main, the
+rest are failover backups), set the forwarded user port → foreign
+inbound port, and save. Copy the **pairing code** it shows and paste
+it into the foreign panel's Tunnels page → Import pairing code →
+save. The code contains the tunnel secret key — send it only
+through a private channel. Open each carrier port in the firewall /
+cloud security group on the listening server (reverse direction:
+the Iran server listens; direct: the foreign server listens).
+
+The Tunnels page shows every carrier's health (healthy / degraded /
+down / starting), which carrier is active, ping, and failover
+switches. With failover on, new connections move to the next
+healthy carrier automatically and return to the main carrier after
+it stays healthy; **Make main** in the edit form changes the order,
+and carriers can be switched off without deleting them. **Test
+transports** runs the upstream checker between the two servers
+(Quick ≈ 2 minutes): start it on one panel, paste the check code
+into the other panel, then create a tunnel from a working result.
+
+Advanced carriers show their requirements in the form: FEC-RAW,
+RAW-TUN and Mirage need root and raw packets allowed by both
+providers, and Mirage additionally needs provider permission for
+every spoofed source address. Raw carriers and Game mode cannot be
+failover backups (upstream limit).
+
+Client links with the Iran address: on the foreign panel, add a
+**Host** for the VLESS inbound with address = Iran domain and port =
+the forwarded user port. Copied links and subscriptions then use
+the Iran entry instead of the foreign server address.
+
+EZTunnel is a separate program by its own authors
+(https://github.com/B3hnamR/EZTunnel), pinned at v0.15.0 and run
+unmodified; see `NOTICE` and `licenses/eztunnel-LICENSE.txt`
+(AGPL-3.0).
 
 ---
 

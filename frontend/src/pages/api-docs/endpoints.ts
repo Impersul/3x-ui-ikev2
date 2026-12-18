@@ -3068,6 +3068,95 @@ export const sections: readonly Section[] = [
   },
 
   {
+    id: 'tunnels',
+    title: 'Tunnels (EZTunnel)',
+    description:
+      'EZTunnel sidecar tunnels between an Iran entry panel and a foreign exit panel. The panel generates the upstream config, systemd unit and pairing code; the eztunnel binary (pinned, AGPL-3.0) runs as a separate service per tunnel. Pairing codes and tunnel keys are secrets.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/tunnels/list',
+        summary:
+          'List tunnels with spec and live health: service state, connected sessions, ping, failover switches and per-carrier state (healthy/degraded/down/starting, active carrier marked). Keys are never returned.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/tunnels/env',
+        summary: 'Whether the eztunnel binary is installed, its version, and the pinned version.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnels/add',
+        summary:
+          'Create a tunnel from {spec, key?}. Empty key generates one. Writes config (0600) + systemd unit and starts the tunnel.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnels/update/:id',
+        summary:
+          'Update a tunnel spec (empty key keeps the current key), regenerate config/unit and restart.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Tunnel ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnels/del/:id',
+        summary: 'Stop and delete a tunnel, its unit and its config.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Tunnel ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnels/service/:id/:action',
+        summary: 'Start, stop or restart a tunnel service.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'Tunnel ID.' },
+          {
+            name: 'action',
+            in: 'path',
+            type: 'string',
+            enum: ['start', 'stop', 'restart'],
+            desc: 'Service action.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/tunnels/logs/:id',
+        summary: 'Recent journal lines for the tunnel unit.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Tunnel ID.' }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/tunnels/pairing/:id',
+        summary:
+          'Export the ezt1- pairing code for the other panel. Contains the tunnel secret key; treat as a credential.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Tunnel ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnels/import',
+        summary:
+          'Decode an ezt1- pairing code into a spec + key preview for review. Nothing is saved until add is called.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/tunnels/check',
+        summary: 'State of the running transport test: join code, progress and results table.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnels/check/start',
+        summary:
+          'Start an upstream transport check (quick/standard/thorough) or join one with an ezc1- code.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/tunnels/check/stop',
+        summary: 'Stop the running transport test.',
+      },
+    ],
+  },
+
+  {
     id: 'reality-watch',
     title: 'REALITY watch',
     description:

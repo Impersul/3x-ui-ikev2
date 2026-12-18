@@ -268,6 +268,9 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	hosts := api.Group("/hosts")
 	a.hostController = NewHostController(hosts)
 
+	// Tunnels API — EZTunnel sidecar tunnels (Iran entry <-> foreign exit)
+	NewTunnelController(api.Group("/tunnels"))
+
 	// Settings + Xray config management live under the API surface too, so the
 	// same API token drives them. Paths are /panel/api/setting/* and
 	// /panel/api/xray/*.

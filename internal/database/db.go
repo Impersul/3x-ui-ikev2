@@ -86,6 +86,7 @@ func allModels() []any {
 		&model.HostGroupClientGroup{},
 		&model.InboundFallback{},
 		&model.Host{},
+		&model.EzTunnel{},
 		&model.HostTombstone{},
 		&model.NodeClientTraffic{},
 		&model.NodeClientIp{},

@@ -957,6 +957,7 @@ uninstall() {
     remove_ikev2_host_config
     remove_openvpn_host_config
     remove_dnstunnel_host_config
+    remove_eztunnel_host_config
 
     rm /etc/x-ui/ -rf
     rm ${xui_folder}/ -rf
@@ -1733,6 +1734,7 @@ show_status() {
     show_strongswan_status
     show_openvpn_status
     show_dnstunnel_status
+    show_eztunnel_status
 }
 
 show_enable_status() {
@@ -2394,6 +2396,118 @@ dnstunnel_menu() {
         *)
             echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
             dnstunnel_menu
+            ;;
+    esac
+}
+
+# --- EZTunnel host setup ----------------------------------------------
+# EZTunnel (https://github.com/B3hnamR/EZTunnel, AGPL-3.0) is a separate
+# unmodified binary the panel drives per tunnel (config in
+# /etc/eztunnel/tunnels, unit eztunnel-NAME.service). Pinned release
+# with SHA256 verification; only x86_64 and aarch64 builds exist.
+EZTUNNEL_VERSION="0.15.0"
+EZTUNNEL_SHA256_X86_64="35fc63f697e8b1f0b6e65ddc4933afeb4aa16fb5e0e111aa6ba1156f2f752318"
+EZTUNNEL_SHA256_AARCH64="b89846e691fcafa42d0369e233d6f098772b335f27c7e9c5dd74164658811124"
+
+setup_eztunnel_for_lifecycle() {
+    local arch asset sha tmpdir
+    case "$(uname -m)" in
+        x86_64 | amd64)
+            asset="eztunnel-linux-x86_64.tar.gz"
+            sha="${EZTUNNEL_SHA256_X86_64}"
+            ;;
+        aarch64 | arm64)
+            asset="eztunnel-linux-aarch64.tar.gz"
+            sha="${EZTUNNEL_SHA256_AARCH64}"
+            ;;
+        *)
+            echo -e "${red}EZTunnel has no build for $(uname -m); only x86_64 and aarch64 are supported.${plain}"
+            return 1
+            ;;
+    esac
+    tmpdir=$(mktemp -d) || return 1
+    echo -e "Downloading EZTunnel v${EZTUNNEL_VERSION} (${asset})..."
+    if ! curl -fsSL -o "${tmpdir}/${asset}" "https://github.com/B3hnamR/EZTunnel/releases/download/v${EZTUNNEL_VERSION}/${asset}"; then
+        echo -e "${red}Download failed. Check network access to github.com.${plain}"
+        rm -rf "${tmpdir}"
+        return 1
+    fi
+    if ! echo "${sha}  ${tmpdir}/${asset}" | sha256sum -c - > /dev/null 2>&1; then
+        echo -e "${red}SHA256 verification failed; refusing to install.${plain}"
+        rm -rf "${tmpdir}"
+        return 1
+    fi
+    if ! tar -xzf "${tmpdir}/${asset}" -C "${tmpdir}"; then
+        echo -e "${red}Could not extract ${asset}.${plain}"
+        rm -rf "${tmpdir}"
+        return 1
+    fi
+    install -m 0755 "${tmpdir}/eztunnel-linux/bin/eztunnel" /usr/local/bin/eztunnel
+    mkdir -p /etc/eztunnel/tunnels
+    chmod 700 /etc/eztunnel /etc/eztunnel/tunnels
+    rm -rf "${tmpdir}"
+    echo -e "${green}EZTunnel $(/usr/local/bin/eztunnel --version 2>/dev/null) installed to /usr/local/bin/eztunnel.${plain}"
+    echo -e "Create tunnels in the panel: Tunnels page. Open each carrier port in your firewall / cloud security group on the listening server."
+    return 0
+}
+
+eztunnel_status() {
+    if [[ -x /usr/local/bin/eztunnel ]]; then
+        echo -e "EZTunnel: ${green}$(/usr/local/bin/eztunnel --version 2>/dev/null)${plain} (/usr/local/bin/eztunnel)"
+    else
+        echo -e "EZTunnel: ${yellow}not installed${plain} (menu 33 option 1, or XUI_INSTALL_EZTUNNEL=true)"
+    fi
+    if command -v systemctl > /dev/null 2>&1; then
+        systemctl list-units 'eztunnel-*.service' --no-pager 2>/dev/null | grep -E 'eztunnel-.*\.service' || echo -e "No tunnel services yet."
+    fi
+}
+
+remove_eztunnel_host_config() {
+    # Tunnels keep their panel rows; removing the binary stops them.
+    if command -v systemctl > /dev/null 2>&1; then
+        for unit in $(systemctl list-unit-files 'eztunnel-*.service' --no-legend 2>/dev/null | awk '{print $1}'); do
+            systemctl disable --now "${unit}" > /dev/null 2>&1
+            rm -f "/etc/systemd/system/${unit}"
+        done
+        systemctl daemon-reload > /dev/null 2>&1
+    fi
+    rm -f /usr/local/bin/eztunnel
+    echo -e "${green}EZTunnel binary and tunnel services removed. Tunnel configs kept in /etc/eztunnel/tunnels; delete tunnels in the panel to remove rows.${plain}"
+}
+
+show_eztunnel_status() {
+    [[ -x /usr/local/bin/eztunnel ]] || return 0
+    echo -e "EZTunnel state: ${green}$(/usr/local/bin/eztunnel --version 2>/dev/null)${plain}"
+}
+
+eztunnel_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Update EZTunnel Binary (pinned v${EZTUNNEL_VERSION}, SHA256 verified)"
+    echo -e "${green}\t2.${plain} Status"
+    echo -e "${green}\t3.${plain} Remove EZTunnel Binary + Tunnel Services (keeps configs)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0)
+            show_menu
+            ;;
+        1)
+            setup_eztunnel_for_lifecycle
+            eztunnel_menu
+            ;;
+        2)
+            eztunnel_status
+            eztunnel_menu
+            ;;
+        3)
+            confirm "Remove EZTunnel binary and stop all tunnel services?" "n"
+            if [[ $? == 0 ]]; then
+                remove_eztunnel_host_config
+            fi
+            eztunnel_menu
+            ;;
+        *)
+            echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
+            eztunnel_menu
             ;;
     esac
 }
@@ -5058,6 +5172,7 @@ show_usage() {
 │  ${blue}x-ui setup-strongswan${plain}      - Setup IKEv2 (strongSwan) host    │
 │  ${blue}x-ui setup-openvpn${plain}         - Setup OpenVPN host               │
 │  ${blue}x-ui setup-dnstunnel${plain}       - Setup DNS Tunnel host            │
+│  ${blue}x-ui setup-eztunnel${plain}        - Setup EZTunnel host              │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
@@ -5112,10 +5227,11 @@ show_menu() {
 │  ${green}30.${plain} IKEv2 (strongSwan)                       │
 │  ${green}31.${plain} OpenVPN                                  │
 │  ${green}32.${plain} DNS Tunnel                               │
+│  ${green}33.${plain} EZTunnel                                 │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-32]: " num
+    echo && read -rp "Please enter your selection [0-33]: " num
 
     case "${num}" in
         0)
@@ -5217,8 +5333,11 @@ show_menu() {
         32)
             dnstunnel_menu
             ;;
+        33)
+            eztunnel_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-32]"
+            LOGE "Please enter the correct number [0-33]"
             ;;
     esac
 }
@@ -5266,6 +5385,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-dnstunnel")
             setup_dnstunnel_for_lifecycle "${2:-update}"
+            ;;
+        "setup-eztunnel")
+            setup_eztunnel_for_lifecycle "${2:-update}"
             ;;
         "update")
             check_install 0 && update 0

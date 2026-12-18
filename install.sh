@@ -2149,6 +2149,24 @@ setup_dnstunnel() {
     return 0
 }
 
+# EZTunnel is opt-in: XUI_INSTALL_EZTUNNEL=true (or an already installed
+# /usr/local/bin/eztunnel) downloads the pinned upstream binary with
+# SHA256 verification via the x-ui script. Failure only warns.
+setup_eztunnel() {
+    if [[ "${XUI_INSTALL_EZTUNNEL:-}" != "true" ]] && [[ ! -x /usr/local/bin/eztunnel ]]; then
+        echo -e "${yellow}EZTunnel not installed. Run 'x-ui' menu 33 or set XUI_INSTALL_EZTUNNEL=true to enable it.${plain}"
+        return 0
+    fi
+    if [[ ! -x /usr/bin/x-ui ]] || ! grep -Fq 'setup_eztunnel_for_lifecycle()' /usr/bin/x-ui; then
+        echo -e "${yellow}This release does not support EZTunnel setup. Skipping.${plain}"
+        return 0
+    fi
+    if ! /usr/bin/x-ui setup-eztunnel "${1:-install}"; then
+        echo -e "${yellow}EZTunnel setup did not finish. Use the EZTunnel menu (x-ui, option 33) to retry.${plain}"
+    fi
+    return 0
+}
+
 # Major version of the local systemd, 0 when it cannot be determined. The
 # SystemCallFilter=@system-service group only exists from systemd 239 on (other
 # @-named groups exist since 231); on older versions an unknown group is not
@@ -2610,6 +2628,7 @@ install_x-ui() {
     setup_strongswan install
     setup_openvpn install
     setup_dnstunnel install
+    setup_eztunnel install
 
     # Etckeeper compatibility
     if [ -d "/etc/.git" ]; then

@@ -7895,6 +7895,10 @@
       "description": "Per-inbound override endpoints. Each enabled host renders one extra subscription link/proxy with its own address/port/TLS, superseding the legacy externalProxy array. All endpoints under /panel/api/hosts."
     },
     {
+      "name": "Tunnels (EZTunnel)",
+      "description": "EZTunnel sidecar tunnels between an Iran entry panel and a foreign exit panel. The panel generates the upstream config, systemd unit and pairing code; the eztunnel binary (pinned, AGPL-3.0) runs as a separate service per tunnel. Pairing codes and tunnel keys are secrets."
+    },
+    {
       "name": "REALITY watch",
       "description": "Spare targets per REALITY inbound. Every 10 minutes the panel checks each watched target from this server; after 3 failed checks in a row, an inbound with auto switch on moves to the first spare that passes the same check and a real REALITY connection through a throwaway Xray server and client. Inbounds on nodes, and targets on this machine or the LAN (a bare port, a unix socket, a private address), are not checked."
     },
@@ -20237,6 +20241,435 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/list": {
+      "get": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "List tunnels with spec and live health: service state, connected sessions, ping, failover switches and per-carrier state (healthy/degraded/down/starting, active carrier marked). Keys are never returned.",
+        "operationId": "get_panel_api_tunnels_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/env": {
+      "get": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Whether the eztunnel binary is installed, its version, and the pinned version.",
+        "operationId": "get_panel_api_tunnels_env",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/add": {
+      "post": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Create a tunnel from {spec, key?}. Empty key generates one. Writes config (0600) + systemd unit and starts the tunnel.",
+        "operationId": "post_panel_api_tunnels_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/update/{id}": {
+      "post": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Update a tunnel spec (empty key keeps the current key), regenerate config/unit and restart.",
+        "operationId": "post_panel_api_tunnels_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Tunnel ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/del/{id}": {
+      "post": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Stop and delete a tunnel, its unit and its config.",
+        "operationId": "post_panel_api_tunnels_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Tunnel ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/service/{id}/{action}": {
+      "post": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Start, stop or restart a tunnel service.",
+        "operationId": "post_panel_api_tunnels_service_id_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Tunnel ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/logs/{id}": {
+      "get": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Recent journal lines for the tunnel unit.",
+        "operationId": "get_panel_api_tunnels_logs_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Tunnel ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/pairing/{id}": {
+      "get": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Export the ezt1- pairing code for the other panel. Contains the tunnel secret key; treat as a credential.",
+        "operationId": "get_panel_api_tunnels_pairing_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Tunnel ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/import": {
+      "post": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Decode an ezt1- pairing code into a spec + key preview for review. Nothing is saved until add is called.",
+        "operationId": "post_panel_api_tunnels_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/check": {
+      "get": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "State of the running transport test: join code, progress and results table.",
+        "operationId": "get_panel_api_tunnels_check",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/check/start": {
+      "post": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Start an upstream transport check (quick/standard/thorough) or join one with an ezc1- code.",
+        "operationId": "post_panel_api_tunnels_check_start",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/tunnels/check/stop": {
+      "post": {
+        "tags": [
+          "Tunnels (EZTunnel)"
+        ],
+        "summary": "Stop the running transport test.",
+        "operationId": "post_panel_api_tunnels_check_stop",
         "responses": {
           "200": {
             "description": "Successful response",

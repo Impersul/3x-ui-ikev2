@@ -13,3 +13,12 @@
   patches/masterdns-acbf1c61f907-embedded.patch (carried from
   WhiteDNS); regenerate/verify with
   scripts/prepare_masterdns_engine.py.
+
+EZTunnel tunnels:
+
+- EZTunnel v0.15.0 (AGPL-3.0-only), https://github.com/B3hnamR/EZTunnel
+  — see licenses/eztunnel-LICENSE.txt. Run unmodified as a separate
+  binary (/usr/local/bin/eztunnel, downloaded from the upstream
+  release with SHA256 verification by the installer); no EZTunnel
+  code is copied into the panel. Source for the exact binary is the
+  upstream repository at the v0.15.0 tag.

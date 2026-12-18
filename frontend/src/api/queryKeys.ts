@@ -17,6 +17,12 @@ export const keys = {
     byInbound: (inboundId: number) => ['hosts', 'byInbound', inboundId] as const,
     tags: () => ['hosts', 'tags'] as const,
   },
+  tunnels: {
+    root: () => ['tunnels'] as const,
+    list: () => ['tunnels', 'list'] as const,
+    env: () => ['tunnels', 'env'] as const,
+    check: () => ['tunnels', 'check'] as const,
+  },
   subBalancers: {
     root: () => ['sub-balancers'] as const,
     list: () => ['sub-balancers', 'list'] as const,
