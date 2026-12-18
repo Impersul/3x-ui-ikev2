@@ -79,25 +79,6 @@ the client's `.ovpn` from the client info dialog and import it into the
 OpenVPN Connect app. The file contains that client's credentials —
 treat it like a password.
 
-## Notes
+---
 
-- OpenVPN on TCP 443 connects directly to your server. It cannot go
-  behind a CDN such as CloudFront (CDNs only carry HTTP/HTTPS/WebSocket
-  on viewer ports 80/443). A VLESS+WS inbound behind a CDN on a
-  different origin port (e.g. 2080) does not conflict with OpenVPN
-  using the server's TCP 443.
-- Native iOS IKEv2 always speaks plain IKEv2 on UDP 500/4500; it cannot
-  be wrapped inside VLESS/Xray if the protocol itself is blocked. Keep a
-  VLESS+WS (CDN) config as fallback for that case.
-- Docker: IKEv2/OpenVPN host support is opt-in via
-  `XUI_ENABLE_IKEV2` / `XUI_ENABLE_OPENVPN` environment variables;
-  defaults are unchanged.
-
-## Credits & license
-
-Fork of [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui), which is
-itself based on the original X-UI project. The IKEv2 and OpenVPN
-inbounds, their installer support, and this README are this fork's own
-additions.
-
-Licensed under GPL-3.0 — see [LICENSE](LICENSE).
+Fork of [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) · GPL-3.0, see [LICENSE](LICENSE).
