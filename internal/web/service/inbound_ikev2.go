@@ -252,7 +252,7 @@ func (s *InboundService) Ikev2Profile(inboundId int, email string) ([]byte, int,
 	if err := json.Unmarshal([]byte(inbound.Settings), &parsed); err != nil {
 		return nil, http.StatusBadRequest, common.NewError("ikev2: invalid settings:", err)
 	}
-	settings := parsed.Settings.WithDefaults()
+	settings := parsed.WithDefaults()
 	if settings.ServerAddress == "" {
 		settings.ServerAddress = strings.TrimSpace(inbound.ShareAddr)
 	}

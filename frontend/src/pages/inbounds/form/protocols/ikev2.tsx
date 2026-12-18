@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useWatch } from 'react-hook-form';
 import { Alert, Button, Divider, Input, InputNumber, Select, Space, Switch } from 'antd';
@@ -21,36 +22,34 @@ type Ikev2ServiceAction = 'start' | 'stop' | 'restart' | 'reload';
 
 function Ikev2StatusBanner() {
   const { t } = useTranslation();
-  const [status, setStatus] = useState<Ikev2Status | null>(null);
-  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<Ikev2ServiceAction | 'refresh' | null>(null);
-
-  const refresh = useCallback(async () => {
-    setBusy('refresh');
-    try {
+  const statusQuery = useQuery({
+    queryKey: ['ikev2Status'],
+    queryFn: async () => {
       const msg = await HttpUtil.get<Ikev2Status>('/panel/api/inbounds/ikev2Status', undefined, {
         silent: true,
       });
-      if (msg?.success && msg.obj) {
-        setStatus(msg.obj);
-        setFailed(false);
-      } else {
-        setFailed(true);
-      }
+      if (!msg?.success || !msg.obj) throw new Error(msg?.msg || 'ikev2 status failed');
+      return msg.obj;
+    },
+  });
+  const status = statusQuery.data ?? null;
+  const failed = statusQuery.isError;
+
+  async function refresh() {
+    setBusy('refresh');
+    try {
+      await statusQuery.refetch();
     } finally {
       setBusy(null);
     }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  }
 
   async function runAction(action: Ikev2ServiceAction) {
     setBusy(action);
     try {
       await HttpUtil.post(`/panel/api/inbounds/ikev2Service/${action}`);
-      await refresh();
+      await statusQuery.refetch();
     } finally {
       setBusy(null);
     }

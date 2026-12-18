@@ -59,7 +59,7 @@ func InstanceFromInbound(ib *model.Inbound) (Instance, bool) {
 	if err := json.Unmarshal([]byte(ib.Settings), &parsed); err != nil {
 		return Instance{}, false
 	}
-	settings := parsed.Settings.WithDefaults()
+	settings := parsed.WithDefaults()
 	if settings.ServerAddress == "" {
 		settings.ServerAddress = strings.TrimSpace(ib.ShareAddr)
 	}
