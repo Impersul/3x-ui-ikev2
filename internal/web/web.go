@@ -329,6 +329,7 @@ const (
 	cadenceIkev2         = "@every 10s"
 	cadenceOpenvpn       = "@every 10s"
 	cadenceDnstunnel     = "@every 10s"
+	cadenceOpenconnect   = "@every 10s"
 	cadenceClientIPScan  = "@every 10s"
 	cadenceNodeHeartbeat = "@every 5s"
 	cadenceNodeTraffic   = "@every 5s"
@@ -392,6 +393,11 @@ func (s *Server) startTask(restartXray bool, loc *time.Location) {
 	dnstunnelJob := job.NewDnstunnelJob()
 	_, _ = s.cron.AddJob(cadenceDnstunnel, dnstunnelJob)
 	go gateDatabaseJob(dnstunnelJob).Run()
+
+	// Same for the system ocserv (OpenConnect) daemon inbound.
+	openconnectJob := job.NewOpenconnectJob()
+	_, _ = s.cron.AddJob(cadenceOpenconnect, openconnectJob)
+	go gateDatabaseJob(openconnectJob).Run()
 
 	// check client ips from log file every 10 sec
 	_, _ = s.cron.AddJob(cadenceClientIPScan, job.NewCheckClientIpJob())

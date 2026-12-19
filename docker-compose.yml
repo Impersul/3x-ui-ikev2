@@ -53,6 +53,11 @@ services:
       # not run in Docker; use x-ui menu 34 on a normal host. Exit
       # default port 8446/tcp would need publishing for Apps Script.
       XUI_ENABLE_GOOSE: "false"
+      # OpenConnect (ocserv): set to "true" to start it from the
+      # panel-written config (/etc/ocserv/x-ui-ocserv.conf); also
+      # uncomment the /dev/net/tun device above, publish 8447 tcp+udp
+      # below, and keep the ip_forward sysctl. NET_ADMIN is required.
+      XUI_ENABLE_OPENCONNECT: "false"
       # Memory tuning. The panel keeps RAM low via GOGC + periodic release; it no
       # longer sets a soft limit from total host RAM (no benefit, risks GC thrash).
       # XUI_GOGC: "75"              # lower = less RAM, slightly more CPU; GOGC env overrides
@@ -86,6 +91,10 @@ services:
       # both protocols are required:
       # - "53:53/udp"
       # - "53:53/tcp"
+      # OpenConnect, used when XUI_ENABLE_OPENCONNECT=true (default
+      # 8447; both tcp and udp are required for DTLS):
+      # - "8447:8447"
+      # - "8447:8447/udp"
     restart: unless-stopped
 
   postgres:

@@ -801,6 +801,7 @@ func (s *ClientService) createBatchedNonTunnel(inboundSvc *InboundService, clien
 				inboundSvc.applyLocalMtproto(wp.inbound.Id)
 				inboundSvc.applyLocalIkev2(wp.inbound.Id)
 				inboundSvc.applyLocalOpenvpn(wp.inbound.Id)
+				inboundSvc.applyLocalOpenconnect(wp.inbound.Id)
 				inboundSvc.applyLocalDnstunnel(wp.inbound.Id)
 			} else if wp.inbound.Protocol == model.TUIC {
 				inboundSvc.applyLocalTuic(wp.inbound.Id)
@@ -1120,7 +1121,7 @@ func (s *ClientService) fillProtocolDefaultsAgainstExisting(c *model.Client, ib 
 		if c.Secret == "" {
 			c.Secret = model.GenerateFakeTLSSecret(mtprotoDomainFromSettings(ib.Settings))
 		}
-	case model.IKEv2, model.OpenVPN, model.Dnstunnel:
+	case model.IKEv2, model.OpenVPN, model.Dnstunnel, model.OpenConnect:
 		if c.ID == "" {
 			c.ID = random.NumLower(12)
 		}
@@ -2001,6 +2002,7 @@ func (s *ClientService) updateBatchedNonTunnel(
 			inboundSvc.applyLocalMtproto(wp.inbound.Id)
 			inboundSvc.applyLocalIkev2(wp.inbound.Id)
 			inboundSvc.applyLocalOpenvpn(wp.inbound.Id)
+			inboundSvc.applyLocalOpenconnect(wp.inbound.Id)
 			inboundSvc.applyLocalDnstunnel(wp.inbound.Id)
 		} else if wp.inbound.Protocol == model.TUIC {
 			inboundSvc.applyLocalTuic(wp.inbound.Id)
@@ -2608,6 +2610,7 @@ func (s *ClientService) attachBatchedNonTunnel(inboundSvc *InboundService, clien
 				inboundSvc.applyLocalMtproto(wp.inbound.Id)
 				inboundSvc.applyLocalIkev2(wp.inbound.Id)
 				inboundSvc.applyLocalOpenvpn(wp.inbound.Id)
+				inboundSvc.applyLocalOpenconnect(wp.inbound.Id)
 				inboundSvc.applyLocalDnstunnel(wp.inbound.Id)
 			} else if wp.inbound.Protocol == model.TUIC {
 				inboundSvc.applyLocalTuic(wp.inbound.Id)

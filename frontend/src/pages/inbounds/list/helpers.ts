@@ -96,6 +96,7 @@ export function isInboundMultiUser(record: { protocol: string }): boolean {
     case 'ikev2':
     case 'openvpn':
     case 'dnstunnel':
+    case 'openconnect':
       return true;
     default:
       return false;

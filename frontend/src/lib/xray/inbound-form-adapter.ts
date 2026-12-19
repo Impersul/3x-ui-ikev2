@@ -12,6 +12,7 @@ import {
   MasqueClientSchema,
   MtprotoClientSchema,
   OpenvpnClientSchema,
+  OpenconnectClientSchema,
   ShadowsocksClientSchema,
   DnstunnelClientSchema,
   TrojanClientSchema,
@@ -321,6 +322,8 @@ function clientSchemaForProtocol(protocol: string): z.ZodType | null {
       return Ikev2ClientSchema;
     case 'openvpn':
       return OpenvpnClientSchema;
+    case 'openconnect':
+      return OpenconnectClientSchema;
     case 'dnstunnel':
       return DnstunnelClientSchema;
     default:
@@ -421,7 +424,7 @@ export function formValuesToWirePayload(
     protocol: values.protocol,
     settings: JSON.stringify(settingsPruned),
     streamSettings: streamPruned ? JSON.stringify(streamPruned) : '',
-    // Sidecar protocols (mtproto/ikev2/openvpn/dnstunnel) are not Xray-served, so
+    // Sidecar protocols (mtproto/ikev2/openvpn/dnstunnel/openconnect) are not Xray-served, so
     // sniffing never applies — emit empty
     // rather than the default { enabled: false } so the row carries no sniffing.
     sniffing: canEnableSniffing({ protocol: values.protocol })

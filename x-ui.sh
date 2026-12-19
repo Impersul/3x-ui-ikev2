@@ -956,6 +956,7 @@ uninstall() {
 
     remove_ikev2_host_config
     remove_openvpn_host_config
+    remove_openconnect_host_config
     remove_dnstunnel_host_config
     remove_eztunnel_host_config
 
@@ -1736,6 +1737,7 @@ show_status() {
     show_dnstunnel_status
     show_eztunnel_status
     show_goose_status
+    show_openconnect_status
 }
 
 show_enable_status() {
@@ -2212,6 +2214,193 @@ openvpn_menu() {
         *)
             echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
             openvpn_menu
+            ;;
+    esac
+}
+
+# --- OpenConnect (ocserv) host setup -----------------------------------------
+# The panel generates /etc/ocserv/x-ui-ocserv.conf (+ passwd/cert files) and
+# its own x-ui-ocserv.service unit, and drives the daemon; this menu only
+# owns the host side: package, forwarding, and the default 8447 tcp+udp
+# firewall opening. The distro ocserv.service (sample config on 443) is
+# disabled so it cannot fight the panel unit for ports.
+
+openconnect_installed() {
+    command -v ocserv > /dev/null 2>&1 && command -v occtl > /dev/null 2>&1
+}
+
+install_openconnect_packages() {
+    case "${release}" in
+        ubuntu | debian | armbian)
+            apt-get update
+            apt-get install -y ocserv
+            ;;
+        fedora | amzn | virtuozzo | rhel | almalinux | rocky | ol)
+            if [[ "${release}" != "fedora" ]] && ! dnf repolist enabled 2> /dev/null | grep -qiw epel; then
+                dnf install -y epel-release \
+                    || dnf install -y "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm" \
+                    || echo -e "${yellow}Could not enable the EPEL repository; ocserv is only available from EPEL on this distro, continuing anyway.${plain}"
+            fi
+            dnf makecache -y && dnf -y install ocserv
+            ;;
+        centos)
+            if [[ "${VERSION_ID}" =~ ^7 ]]; then
+                yum makecache -y && yum install epel-release -y
+                yum -y install ocserv
+            else
+                if ! dnf repolist enabled 2> /dev/null | grep -qiw epel; then
+                    dnf install -y epel-release \
+                        || dnf install -y "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm" \
+                        || echo -e "${yellow}Could not enable the EPEL repository; ocserv is only available from EPEL on this distro, continuing anyway.${plain}"
+                fi
+                dnf makecache -y && dnf -y install ocserv
+            fi
+            ;;
+        arch | manjaro | parch)
+            pacman -Sy --noconfirm ocserv
+            ;;
+        alpine)
+            apk add ocserv
+            ;;
+        opensuse-*)
+            zypper --non-interactive install ocserv
+            ;;
+        *)
+            echo -e "${red}Unsupported operating system. Please install ocserv manually.${plain}\n"
+            return 1
+            ;;
+    esac
+    openconnect_installed
+}
+
+openconnect_enable_forwarding() {
+    if [ -d "/etc/sysctl.d/" ]; then
+        echo "net.ipv4.ip_forward = 1" > "/etc/sysctl.d/99-x-ui-openconnect.conf" || return 1
+        sysctl -p /etc/sysctl.d/99-x-ui-openconnect.conf > /dev/null 2>&1
+    else
+        sysctl -w net.ipv4.ip_forward=1 > /dev/null 2>&1
+    fi
+    [[ $(sysctl -n net.ipv4.ip_forward 2> /dev/null) == "1" ]]
+}
+
+openconnect_ufw_open() {
+    # Only touch UFW when it is already the host firewall; never install it.
+    # Only the default 8447/tcp+udp is opened: a custom-port inbound, and
+    # firewalld/nftables hosts, need a manual firewall opening.
+    command -v ufw > /dev/null 2>&1 || return 0
+    if ufw status 2> /dev/null | grep -q "Status: active"; then
+        ufw allow 8447/tcp > /dev/null
+        ufw allow 8447/udp > /dev/null
+        echo -e "${green}UFW: opened 8447/tcp and 8447/udp for OpenConnect (open custom ports manually; firewalld/nftables are not touched).${plain}"
+    else
+        echo -e "${yellow}UFW is present but inactive; open 8447/tcp and 8447/udp in your firewall for OpenConnect (custom ports and firewalld/nftables need manual openings).${plain}"
+    fi
+}
+
+setup_openconnect_for_lifecycle() {
+    if ! openconnect_installed; then
+        echo -e "${green}OpenConnect (ocserv) is not installed. Installing now...!${plain}\n"
+        if ! install_openconnect_packages; then
+            echo -e "${red}OpenConnect (ocserv) installation failed.${plain}\n"
+            return 1
+        fi
+        echo -e "${green}OpenConnect (ocserv) installed successfully!${plain}\n"
+    else
+        echo -e "${yellow}OpenConnect (ocserv) is already installed.${plain}\n"
+    fi
+    mkdir -p /etc/ocserv || return 1
+    chmod 0750 /etc/ocserv || return 1
+    openconnect_enable_forwarding || echo -e "${yellow}Could not enable IPv4 forwarding; OpenConnect clients will have no internet until net.ipv4.ip_forward=1.${plain}"
+    openconnect_ufw_open
+    # The distro unit would run the sample config on 443; the panel owns
+    # x-ui-ocserv.service instead.
+    if [[ $release != "alpine" ]] && systemctl cat ocserv > /dev/null 2>&1; then
+        systemctl disable --now ocserv > /dev/null 2>&1
+        echo -e "${yellow}Distro ocserv.service disabled; the panel runs its own x-ui-ocserv.service.${plain}"
+    fi
+    if [[ -f /etc/ocserv/x-ui-ocserv.conf ]]; then
+        systemctl daemon-reload > /dev/null 2>&1
+        if ! systemctl restart x-ui-ocserv > /dev/null 2>&1 && ! systemctl start x-ui-ocserv > /dev/null 2>&1; then
+            echo -e "${red}OpenConnect service failed to start.${plain}\n"
+            return 1
+        fi
+        echo -e "${green}OpenConnect host setup finished and the service was started.${plain}\n"
+    else
+        echo -e "${green}OpenConnect host setup finished. Create an openconnect inbound in the panel; it writes /etc/ocserv/x-ui-ocserv.conf and starts the service.${plain}\n"
+    fi
+    return 0
+}
+
+openconnect_status() {
+    if ! openconnect_installed; then
+        echo -e "OpenConnect state: ${red}Not Installed${plain} (menu 35 installs it)"
+        return 1
+    fi
+    local version config_note=""
+    version=$(ocserv --version 2> /dev/null | head -1)
+    [[ -f /etc/ocserv/x-ui-ocserv.conf ]] || config_note=", no panel config yet"
+    if [[ $release != "alpine" ]] && systemctl is-active --quiet x-ui-ocserv; then
+        echo -e "OpenConnect state: ${green}Running${plain} (${version}${config_note})"
+    else
+        echo -e "OpenConnect state: ${red}Not Running${plain} (${version}${config_note})"
+    fi
+}
+
+# Silent when ocserv is absent, like show_openvpn_status.
+show_openconnect_status() {
+    openconnect_installed || return
+    openconnect_status
+}
+
+remove_openconnect_host_config() {
+    systemctl stop x-ui-ocserv > /dev/null 2>&1
+    systemctl disable x-ui-ocserv > /dev/null 2>&1
+    rm -f /etc/sysctl.d/99-x-ui-openconnect.conf
+    rm -f /etc/systemd/system/x-ui-ocserv.service
+    rm -rf -- /etc/ocserv/x-ui-ocserv.conf /etc/ocserv/x-ui-ocserv-* /etc/ocserv/x-ui-ocpasswd
+    systemctl daemon-reload > /dev/null 2>&1
+    # 8447/tcp+udp deliberately left open in UFW, like OpenVPN's 443/tcp.
+    echo -e "${green}OpenConnect host config removed (ocserv package and any 8447 firewall opening left in place).${plain}"
+}
+
+openconnect_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Repair OpenConnect (ocserv)"
+    echo -e "${green}\t2.${plain} Service Status"
+    echo -e "${green}\t3.${plain} Service Restart"
+    echo -e "${green}\t4.${plain} Remove OpenConnect Host Config (keeps package)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0)
+            show_menu
+            ;;
+        1)
+            setup_openconnect_for_lifecycle
+            openconnect_menu
+            ;;
+        2)
+            openconnect_status
+            openconnect_menu
+            ;;
+        3)
+            if [[ -f /etc/ocserv/x-ui-ocserv.conf ]]; then
+                systemctl restart x-ui-ocserv
+            else
+                echo -e "${yellow}No OpenConnect config yet; create an openconnect inbound in the panel first.${plain}"
+            fi
+            openconnect_status
+            openconnect_menu
+            ;;
+        4)
+            confirm "Remove OpenConnect host config and stop OpenConnect?" "n"
+            if [[ $? == 0 ]]; then
+                remove_openconnect_host_config
+            fi
+            openconnect_menu
+            ;;
+        *)
+            echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
+            openconnect_menu
             ;;
     esac
 }
@@ -5310,6 +5499,7 @@ show_usage() {
 │  ${blue}x-ui setup-dnstunnel${plain}       - Setup DNS Tunnel host            │
 │  ${blue}x-ui setup-eztunnel${plain}        - Setup EZTunnel host              │
 │  ${blue}x-ui setup-goose${plain}           - Setup GooseRelay host            │
+│  ${blue}x-ui setup-openconnect${plain}     - Setup OpenConnect host           │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
@@ -5366,10 +5556,11 @@ show_menu() {
 │  ${green}32.${plain} DNS Tunnel                               │
 │  ${green}33.${plain} EZTunnel                                 │
 │  ${green}34.${plain} GooseRelay (backup carrier)              │
+│  ${green}35.${plain} OpenConnect (ocserv)                     │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-34]: " num
+    echo && read -rp "Please enter your selection [0-35]: " num
 
     case "${num}" in
         0)
@@ -5477,8 +5668,11 @@ show_menu() {
         34)
             goose_menu
             ;;
+        35)
+            openconnect_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-34]"
+            LOGE "Please enter the correct number [0-35]"
             ;;
     esac
 }
@@ -5532,6 +5726,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-goose")
             setup_goose_for_lifecycle "${2:-update}"
+            ;;
+        "setup-openconnect")
+            setup_openconnect_for_lifecycle "${2:-update}"
             ;;
         "update")
             check_install 0 && update 0

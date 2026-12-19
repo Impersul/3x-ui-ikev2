@@ -4523,7 +4523,8 @@ export const SCHEMAS: Record<string, unknown> = {
           "masque",
           "ikev2",
           "openvpn",
-          "dnstunnel"
+          "dnstunnel",
+          "openconnect"
         ],
         "example": "vless",
         "type": "string"

@@ -42,6 +42,13 @@ func inboundTransports(protocol model.Protocol, streamSettings, settings string)
 			return transportUDP
 		}
 		return transportTCP
+	case model.OpenConnect:
+		// TLS over TCP always; DTLS adds UDP on the same port unless
+		// explicitly disabled in settings.
+		if dtls, ok := settingsField(settings, "dtls").(bool); ok && !dtls {
+			return transportTCP
+		}
+		return transportTCP | transportUDP
 	case model.MASQUE:
 		return masqueTransports(streamSettings)
 	}

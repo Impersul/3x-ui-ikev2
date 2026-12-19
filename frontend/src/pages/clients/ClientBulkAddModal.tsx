@@ -43,6 +43,7 @@ const MULTI_CLIENT_PROTOCOLS = new Set([
   'ikev2',
   'openvpn',
   'dnstunnel',
+  'openconnect',
 ]);
 
 const EMPTY: ClientBulkAddFormValues = {

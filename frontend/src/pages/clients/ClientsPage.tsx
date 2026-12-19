@@ -221,6 +221,7 @@ const INBOUND_PROTOCOL_COLORS: Record<string, string> = {
   ikev2: 'green',
   openvpn: 'red',
   dnstunnel: 'geekblue',
+  openconnect: 'blue',
 };
 const INBOUND_CHIP_LIMIT = 1;
 // A shared empty array keeps the memoised chip cell from seeing a fresh prop for

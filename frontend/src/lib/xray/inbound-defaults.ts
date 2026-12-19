@@ -17,6 +17,10 @@ import {
 import type { MixedInboundSettings } from '@/schemas/protocols/inbound/mixed';
 import type { OpenvpnClient, OpenvpnInboundSettings } from '@/schemas/protocols/inbound/openvpn';
 import type {
+  OpenconnectClient,
+  OpenconnectInboundSettings,
+} from '@/schemas/protocols/inbound/openconnect';
+import type {
   DnstunnelClient,
   DnstunnelEngines,
   DnstunnelInboundSettings,
@@ -193,6 +197,23 @@ export interface OpenvpnClientSeed extends ClientBaseSeed {
 // The OpenVPN username lives in the shared client `id` field; a short
 // lowercase token reads better in the .ovpn login than a UUID would.
 export function createDefaultOpenvpnClient(seed: OpenvpnClientSeed = {}): OpenvpnClient {
+  return {
+    id: seed.id ?? RandomUtil.randomLowerAndNum(12),
+    password: seed.password ?? RandomUtil.randomLowerAndNum(16),
+    ...clientBase(seed),
+  };
+}
+
+export interface OpenconnectClientSeed extends ClientBaseSeed {
+  id?: string;
+  password?: string;
+}
+
+// The OpenConnect username lives in the shared client `id` field; a
+// short lowercase token reads better in the AnyConnect login.
+export function createDefaultOpenconnectClient(
+  seed: OpenconnectClientSeed = {},
+): OpenconnectClient {
   return {
     id: seed.id ?? RandomUtil.randomLowerAndNum(12),
     password: seed.password ?? RandomUtil.randomLowerAndNum(16),
@@ -450,6 +471,28 @@ export function createDefaultOpenvpnInboundSettings(): OpenvpnInboundSettings {
   };
 }
 
+export function createDefaultOpenconnectInboundSettings(): OpenconnectInboundSettings {
+  return {
+    serverAddress: '',
+    listenAddress: '',
+    poolCIDR: '10.9.0.0/24',
+    dnsServers: ['1.1.1.1', '8.8.8.8'],
+    tunnelMode: 'full',
+    splitNetworks: [],
+    maxSessionsPerUser: 2,
+    mtu: 0,
+    keepalive: 60,
+    dpd: 90,
+    dtls: true,
+    certMode: 'auto',
+    certFile: '',
+    keyFile: '',
+    caCertFile: '',
+    banner: '',
+    clients: [],
+  };
+}
+
 export function createDefaultDnstunnelInboundSettings(): DnstunnelInboundSettings {
   return {
     baseZone: '',
@@ -513,7 +556,8 @@ export type AnyInboundSettings =
   | MasqueInboundSettings
   | Ikev2InboundSettings
   | OpenvpnInboundSettings
-  | DnstunnelInboundSettings;
+  | DnstunnelInboundSettings
+  | OpenconnectInboundSettings;
 
 export function createDefaultInboundSettings(protocol: string): AnyInboundSettings | null {
   switch (protocol) {
@@ -551,6 +595,8 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
       return createDefaultOpenvpnInboundSettings();
     case 'dnstunnel':
       return createDefaultDnstunnelInboundSettings();
+    case 'openconnect':
+      return createDefaultOpenconnectInboundSettings();
     default:
       return null;
   }

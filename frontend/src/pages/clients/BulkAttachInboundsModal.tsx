@@ -21,6 +21,7 @@ const MULTI_USER_PROTOCOLS = new Set([
   'ikev2',
   'openvpn',
   'dnstunnel',
+  'openconnect',
 ]);
 
 interface BulkAttachInboundsModalProps {

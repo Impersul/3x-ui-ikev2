@@ -210,6 +210,48 @@ exports[`InboundSettingsSchema fixtures > parses mtproto-domain-fronting byte-st
 }
 `;
 
+exports[`InboundSettingsSchema fixtures > parses openconnect-basic byte-stably 1`] = `
+{
+  "protocol": "openconnect",
+  "settings": {
+    "banner": "",
+    "caCertFile": "",
+    "certFile": "",
+    "certMode": "auto",
+    "clients": [
+      {
+        "comment": "",
+        "email": "user1",
+        "enable": true,
+        "expiryTime": 0,
+        "id": "openconnectuser1",
+        "limitIp": 0,
+        "password": "openconnectpass123",
+        "reset": 0,
+        "subId": "",
+        "tgId": 0,
+        "totalGB": 0,
+      },
+    ],
+    "dnsServers": [
+      "1.1.1.1",
+      "8.8.8.8",
+    ],
+    "dpd": 90,
+    "dtls": true,
+    "keepalive": 60,
+    "keyFile": "",
+    "listenAddress": "",
+    "maxSessionsPerUser": 2,
+    "mtu": 0,
+    "poolCIDR": "10.9.0.0/24",
+    "serverAddress": "vpn.example.com",
+    "splitNetworks": [],
+    "tunnelMode": "full",
+  },
+}
+`;
+
 exports[`InboundSettingsSchema fixtures > parses openvpn-basic byte-stably 1`] = `
 {
   "protocol": "openvpn",

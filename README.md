@@ -1,6 +1,6 @@
 # 3x-ui-ikev2
 
-A personal fork of the 3X-UI panel that adds three inbounds, a
+A personal fork of the 3X-UI panel that adds four inbounds, a
 panel-to-panel tunnel page and a GooseRelay backup carrier the upstream panel does not have:
 
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
@@ -12,6 +12,13 @@ panel-to-panel tunnel page and a GooseRelay backup carrier the upstream panel do
   username/password clients, auto-generated CA + server certificate +
   tls-crypt key, and a per-client **`.ovpn`** download with everything
   embedded for the OpenVPN Connect app.
+- **OpenConnect inbound** — Cisco AnyConnect compatible (ocserv),
+  TCP+UDP **8447** by default so it coexists with OpenVPN on 443
+  (clients dial `domain:8447`; 443 works too when free),
+  username/password clients, DTLS, full or split tunnel, and a
+  per-client **`.txt`** instructions download for Cisco Secure
+  Client (iOS/Android/Windows/macOS) or OpenConnect. No config file
+  needed in the app: server address + username + password.
 - **DNS Tunnel inbound** — traffic tunnelled inside DNS queries to a
   subdomain you delegate to the server, for networks where only DNS
   gets out. One inbound with three engines — **Soar**, **CottenDNS**,
@@ -33,14 +40,15 @@ panel-to-panel tunnel page and a GooseRelay backup carrier the upstream panel do
   there. TCP only, quota-limited by Google — a backup, not a main
   tunnel.
 
-IKEv2 and OpenVPN behave like normal panel inbounds: clients are
+IKEv2, OpenVPN and OpenConnect behave like normal panel inbounds: clients are
 managed in the panel (username = client ID, password = client
 password), with per-client traffic counting, quota/expiry enforcement
 (live sessions are killed), max-sessions control, and service status +
 Start/Stop/Restart/Reload controls in the inbound's Protocol tab. They
-run as system services next to the panel (strongSwan / OpenVPN
-daemons), not inside Xray. One enabled IKEv2 inbound and one enabled
-OpenVPN inbound per server.
+run as system services next to the panel (strongSwan / OpenVPN /
+ocserv daemons), not inside Xray. One enabled IKEv2 inbound, one
+enabled OpenVPN inbound and one enabled OpenConnect inbound per
+server.
 
 DNS Tunnel is different: it runs **inside the panel process** (no
 daemon package to install). Each client selects one engine (Soar,
@@ -75,6 +83,12 @@ Panel + OpenVPN:
 XUI_INSTALL_OPENVPN=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
 ```
 
+Panel + OpenConnect (ocserv):
+
+```bash
+XUI_INSTALL_OPENCONNECT=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+```
+
 Panel + DNS Tunnel host check — no package is installed, this only
 checks that UDP+TCP 53 are free, opens them in UFW when UFW is
 active, and prints the DNS records to create:
@@ -86,7 +100,7 @@ XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iim
 Panel + all three:
 
 ```bash
-XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + EZTunnel (downloads the pinned upstream eztunnel binary,
@@ -103,7 +117,7 @@ goose-server binaries, SHA256-verified, to `/usr/local/bin/`):
 XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
 ```
 
-The installer sets up IP forwarding (IKEv2/OpenVPN) and opens the
+The installer sets up IP forwarding (IKEv2/OpenVPN/OpenConnect) and opens the
 ports in UFW when UFW is already active. You still need to open the
 ports in your cloud firewall / security group yourself — note the
 protocol, TCP vs UDP matters:
@@ -112,13 +126,14 @@ protocol, TCP vs UDP matters:
 | --- | --- |
 | IKEv2 | **UDP** 500 and **UDP** 4500 |
 | OpenVPN | **TCP** 443 (or your chosen port/protocol) |
+| OpenConnect | **TCP** 8447 and **UDP** 8447 (both; or your chosen port) |
 | DNS Tunnel | **UDP** 53 and **TCP** 53 (both) |
 | GooseRelay exit | **TCP** 8446 (or your chosen exit port) |
 
 You can also install/repair/check the host side later from the `x-ui`
 menu: item **30** for IKEv2 (strongSwan), item **31** for OpenVPN,
 item **32** for DNS Tunnel, item **33** for EZTunnel, item **34**
-for GooseRelay.
+for GooseRelay, item **35** for OpenConnect.
 
 In Docker, DNS Tunnel needs no extra device or capability: publish
 `53:53/udp` and `53:53/tcp` (commented examples in
@@ -141,6 +156,26 @@ TCP, set the server address to your domain, add a client, then download
 the client's `.ovpn` from the client info dialog and import it into the
 OpenVPN Connect app. The file contains that client's credentials —
 treat it like a password.
+
+**OpenConnect:** Panel → Inbounds → Add → protocol `openconnect`,
+port 8447, set the server address to your domain, add a client, then
+give the client the server address `domain:8447`, username and
+password (client info dialog → Download instructions (.txt)). In
+Cisco Secure Client (AnyConnect): Add VPN Connection → Server
+Address `domain:8447` → connect → enter username/password. The
+auto certificate is panel-generated, so AnyConnect shows a
+certificate warning the first time; for no warning, set Certificate
+mode to Custom and point it at a trusted domain certificate (e.g.
+Let's Encrypt fullchain/privkey) on the server. Open **TCP 8447 and
+UDP 8447** in the cloud firewall / security group (DTLS needs UDP;
+TCP alone still connects). Port 443 also works if OpenVPN is not
+using it — then clients dial just the domain.
+
+ocserv is a system package installed by menu **35** /
+`XUI_INSTALL_OPENCONNECT=true` (GPL-2.0, by its own authors); the
+panel only generates its config under `/etc/ocserv` and runs it as
+the `x-ui-ocserv` service. The distro `ocserv.service` sample unit
+is disabled so it cannot fight the panel unit for ports.
 
 **DNS Tunnel:** first delegate a subdomain to the server.
 Create these records at your DNS host (replace `example.com` with your

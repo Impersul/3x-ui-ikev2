@@ -612,6 +612,63 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/inbounds/openconnectStatus',
+        summary:
+          'OpenConnect (ocserv) daemon status for OpenConnect inbounds: whether ocserv is installed, its version, whether the x-ui-ocserv service unit is active, and the current client/session counts. error carries the probe failure when the daemon cannot be queried.',
+        responseObjectSchema: {
+          type: 'object',
+          properties: {
+            installed: { type: 'boolean' },
+            version: { type: 'string' },
+            serviceActive: { type: 'boolean' },
+            unit: { type: 'string' },
+            sessions: { type: 'integer' },
+            clients: { type: 'integer' },
+            error: { type: 'string' },
+          },
+        },
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbounds/openconnectService/:action',
+        summary:
+          'Control the host OpenConnect (ocserv) service for OpenConnect inbounds: start, stop, restart, or reload (regenerate the server config from the saved inbound/clients and restart the daemon).',
+        params: [
+          {
+            name: 'action',
+            in: 'path',
+            type: 'string',
+            enum: ['start', 'stop', 'restart', 'reload'],
+            desc: 'Service action.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/inbounds/openconnectProfile/:id/:email',
+        summary:
+          'Download the .txt connection instructions for one client of an OpenConnect inbound: server address, username, password, and Cisco Secure Client (AnyConnect) / OpenConnect steps. It embeds the client password, so treat it like a config link.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'OpenConnect inbound ID.' },
+          { name: 'email', in: 'path', type: 'string', desc: 'Client email on that inbound.' },
+        ],
+        responses: {
+          '200': {
+            description: 'OpenConnect client instructions (.txt).',
+            content: { 'text/plain': { schema: { type: 'string' } } },
+          },
+          '404': { description: 'No such OpenConnect inbound or client.' },
+        },
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/inbounds/openconnectLogs',
+        summary:
+          'Recent ocserv journal lines for the x-ui-ocserv service, with token-like strings redacted.',
+        responseObjectSchema: { type: 'string' },
+      },
+      {
+        method: 'GET',
         path: '/panel/api/inbounds/allLinks',
         responseObjectSchema: { type: 'array', nullable: true, items: { type: 'string' } },
         summary:

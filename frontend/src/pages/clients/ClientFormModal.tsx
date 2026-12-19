@@ -73,6 +73,7 @@ const MULTI_CLIENT_PROTOCOLS = new Set([
   'ikev2',
   'openvpn',
   'dnstunnel',
+  'openconnect',
 ]);
 
 const CLIENT_FORM_MODAL_Z_INDEX = 1000;
@@ -509,6 +510,14 @@ export default function ClientFormModal({
     return ids;
   }, [inbounds]);
 
+  const openconnectIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const row of inbounds || []) {
+      if (row && row.protocol === 'openconnect') ids.add(row.id);
+    }
+    return ids;
+  }, [inbounds]);
+
   const dnstunnelIds = useMemo(() => {
     const ids = new Set<number>();
     for (const row of inbounds || []) {
@@ -583,6 +592,11 @@ export default function ClientFormModal({
     [inboundIds, openvpnIds],
   );
 
+  const showOpenconnect = useMemo(
+    () => (inboundIds || []).some((id) => openconnectIds.has(id)),
+    [inboundIds, openconnectIds],
+  );
+
   const showDnstunnel = useMemo(
     () => (inboundIds || []).some((id) => dnstunnelIds.has(id)),
     [inboundIds, dnstunnelIds],
@@ -634,12 +648,13 @@ export default function ClientFormModal({
   }, [showMtproto, secret, mtprotoDomain, methods]);
 
   useEffect(() => {
-    if (!showIkev2 && !showOpenvpn && !showDnstunnel) return;
+    if (!showIkev2 && !showOpenvpn && !showDnstunnel && !showOpenconnect) return;
     // A client already on an IKEv2/OpenVPN/DNS Tunnel inbound keeps its username; a
     // fresh attach still carries the seeded UUID, which the VPN login would
     // show as the username, so swap it for a short lowercase token.
     const alreadyAttached = (attachedIds || []).some(
-      (id) => ikev2Ids.has(id) || openvpnIds.has(id) || dnstunnelIds.has(id),
+      (id) =>
+        ikev2Ids.has(id) || openvpnIds.has(id) || dnstunnelIds.has(id) || openconnectIds.has(id),
     );
     const currentId = methods.getValues('uuid');
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -655,10 +670,12 @@ export default function ClientFormModal({
     showIkev2,
     showOpenvpn,
     showDnstunnel,
+    showOpenconnect,
     attachedIds,
     ikev2Ids,
     openvpnIds,
     dnstunnelIds,
+    openconnectIds,
     methods,
   ]);
 
@@ -1439,21 +1456,25 @@ export default function ClientFormModal({
                         label={t(
                           showDnstunnel
                             ? 'pages.clients.dnstunnelProfile'
-                            : showOpenvpn
-                              ? 'pages.clients.openvpnUsername'
-                              : showIkev2
-                                ? 'pages.clients.ikev2Username'
-                                : 'pages.clients.uuid',
+                            : showOpenconnect
+                              ? 'pages.clients.openconnectUsername'
+                              : showOpenvpn
+                                ? 'pages.clients.openvpnUsername'
+                                : showIkev2
+                                  ? 'pages.clients.ikev2Username'
+                                  : 'pages.clients.uuid',
                         )}
                         htmlFor={`${uid}-uuid`}
                         extra={
                           showDnstunnel
                             ? t('pages.clients.dnstunnelProfileHint')
-                            : showOpenvpn
-                              ? t('pages.clients.openvpnUsernameHint')
-                              : showIkev2
-                                ? t('pages.clients.ikev2UsernameHint')
-                                : undefined
+                            : showOpenconnect
+                              ? t('pages.clients.openconnectUsernameHint')
+                              : showOpenvpn
+                                ? t('pages.clients.openvpnUsernameHint')
+                                : showIkev2
+                                  ? t('pages.clients.ikev2UsernameHint')
+                                  : undefined
                         }
                       >
                         <Space.Compact style={{ display: 'flex' }}>
@@ -1469,7 +1490,7 @@ export default function ClientFormModal({
                             onClick={() =>
                               methods.setValue(
                                 'uuid',
-                                showIkev2 || showOpenvpn || showDnstunnel
+                                showIkev2 || showOpenvpn || showDnstunnel || showOpenconnect
                                   ? RandomUtil.randomLowerAndNum(12)
                                   : RandomUtil.randomUUID(),
                               )

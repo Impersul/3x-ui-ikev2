@@ -1,0 +1,29 @@
+{
+  "protocol": "openconnect",
+  "settings": {
+    "banner": "",
+    "caCertFile": "",
+    "certFile": "",
+    "certMode": "auto",
+    "clients": [
+      {
+        "email": "user1",
+        "enable": true,
+        "id": "openconnectuser1",
+        "password": "openconnectpass123"
+      }
+    ],
+    "dnsServers": ["1.1.1.1", "8.8.8.8"],
+    "dpd": 90,
+    "dtls": true,
+    "keepalive": 60,
+    "keyFile": "",
+    "listenAddress": "",
+    "maxSessionsPerUser": 2,
+    "mtu": 0,
+    "poolCIDR": "10.9.0.0/24",
+    "serverAddress": "vpn.example.com",
+    "splitNetworks": [],
+    "tunnelMode": "full"
+  }
+}

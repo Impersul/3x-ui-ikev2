@@ -111,6 +111,23 @@ if [ "$XUI_ENABLE_OPENVPN" = "true" ]; then
     fi
 fi
 
+# Start OpenConnect (ocserv) when enabled and the panel has already
+# written its config (first run: create the openconnect inbound in the
+# panel, which writes /etc/ocserv/x-ui-ocserv.conf). Needs NET_ADMIN,
+# the /dev/net/tun device, the inbound port published (default
+# 8447/tcp+udp), and ip_forward sysctl (see docker-compose.yml).
+if [ "$XUI_ENABLE_OPENCONNECT" = "true" ]; then
+    mkdir -p /etc/ocserv
+    chmod 0750 /etc/ocserv 2>/dev/null || true
+    if ! command -v ocserv >/dev/null 2>&1; then
+        echo "XUI_ENABLE_OPENCONNECT=true but ocserv is not installed in this image" >&2
+    elif [ -f /etc/ocserv/x-ui-ocserv.conf ]; then
+        ocserv -c /etc/ocserv/x-ui-ocserv.conf -f &
+    else
+        echo "XUI_ENABLE_OPENCONNECT=true but /etc/ocserv/x-ui-ocserv.conf does not exist yet; create an openconnect inbound in the panel first" >&2
+    fi
+fi
+
 # DNS Tunnel needs no daemon started here: it runs inside the panel
 # process, and the panel does not read XUI_ENABLE_DNSTUNNEL (like IKEv2/OpenVPN,
 # the flag only drives this entrypoint). It is therefore informational -- a

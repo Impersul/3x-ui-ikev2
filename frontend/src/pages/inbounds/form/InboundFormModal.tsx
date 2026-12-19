@@ -80,6 +80,7 @@ import {
   Ikev2Fields,
   OpenvpnFields,
   DnstunnelFields,
+  OpenconnectFields,
   ShadowsocksFields,
   TuicFields,
   TunFields,
@@ -107,7 +108,7 @@ import type { NodeRecord } from '@/api/queries/useNodesQuery';
 
 const PROTOCOL_OPTIONS = Object.values(Protocols).map((p) => ({
   value: p,
-  label: p === Protocols.DNSTUNNEL ? 'DNS Tunnel' : p,
+  label: p === Protocols.DNSTUNNEL ? 'DNS Tunnel' : p === Protocols.OPENCONNECT ? 'OpenConnect' : p,
 }));
 const SHARE_ADDR_STRATEGIES = ['node', 'listen', 'custom'] as const;
 const SHARE_ADDR_HOSTNAME_RE =
@@ -324,7 +325,8 @@ export default function InboundFormModal({
     protocol !== Protocols.TUIC &&
     protocol !== Protocols.IKEV2 &&
     protocol !== Protocols.OPENVPN &&
-    protocol !== Protocols.DNSTUNNEL;
+    protocol !== Protocols.DNSTUNNEL &&
+    protocol !== Protocols.OPENCONNECT;
 
   const wPort = useWatch({ control, name: 'port' });
   const wListen = (useWatch({ control, name: 'listen' }) ?? '') as string;
@@ -554,7 +556,8 @@ export default function InboundFormModal({
       protocol === Protocols.MTPROTO ||
       protocol === Protocols.IKEV2 ||
       protocol === Protocols.OPENVPN ||
-      protocol === Protocols.DNSTUNNEL
+      protocol === Protocols.DNSTUNNEL ||
+      protocol === Protocols.OPENCONNECT
     ) {
       if (current !== 'listen') setV('shareAddrStrategy', 'listen');
       if (getV('shareAddr')) setV('shareAddr', '');
@@ -620,6 +623,12 @@ export default function InboundFormModal({
         // settings, and TCP 443 is the default clients dial.
         setV('streamSettings', { security: 'none' });
         setV('port', 443);
+      } else if (next === Protocols.OPENCONNECT) {
+        // ocserv owns the listener outside Xray: no stream settings, and
+        // 8447 tcp+udp is the default so it coexists with OpenVPN on 443;
+        // AnyConnect clients dial domain:8447.
+        setV('streamSettings', { security: 'none' });
+        setV('port', 8447);
       } else if (next === Protocols.DNSTUNNEL) {
         // The DNS Tunnel daemon owns the DNS listener outside Xray: no stream
         // settings, and UDP/TCP 53 is the port clients dial.
@@ -790,7 +799,8 @@ export default function InboundFormModal({
       {protocol !== Protocols.MTPROTO &&
         protocol !== Protocols.IKEV2 &&
         protocol !== Protocols.OPENVPN &&
-        protocol !== Protocols.DNSTUNNEL && (
+        protocol !== Protocols.DNSTUNNEL &&
+        protocol !== Protocols.OPENCONNECT && (
           <>
             <FormField
               name="shareAddrStrategy"
@@ -978,6 +988,8 @@ export default function InboundFormModal({
       {protocol === Protocols.OPENVPN && <OpenvpnFields />}
 
       {protocol === Protocols.DNSTUNNEL && <DnstunnelFields />}
+
+      {protocol === Protocols.OPENCONNECT && <OpenconnectFields />}
 
       {protocol === Protocols.SHADOWSOCKS && <ShadowsocksFields isSSWith2022={isSSWith2022} />}
 
@@ -1374,6 +1386,7 @@ export default function InboundFormModal({
                     Protocols.IKEV2,
                     Protocols.OPENVPN,
                     Protocols.DNSTUNNEL,
+                    Protocols.OPENCONNECT,
                   ] as string[]
                 ).includes(protocol) ||
                 isFallbackHost ||

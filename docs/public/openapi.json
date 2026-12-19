@@ -4549,7 +4549,8 @@
               "masque",
               "ikev2",
               "openvpn",
-              "dnstunnel"
+              "dnstunnel",
+              "openconnect"
             ],
             "example": "vless",
             "type": "string"
@@ -9721,6 +9722,184 @@
         "responses": {
           "404": {
             "description": "No such DNS Tunnel inbound or client."
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/openconnectStatus": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "OpenConnect (ocserv) daemon status for OpenConnect inbounds: whether ocserv is installed, its version, whether the x-ui-ocserv service unit is active, and the current client/session counts. error carries the probe failure when the daemon cannot be queried.",
+        "operationId": "get_panel_api_inbounds_openconnectStatus",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "object",
+                      "properties": {
+                        "installed": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "serviceActive": {
+                          "type": "boolean"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "sessions": {
+                          "type": "integer"
+                        },
+                        "clients": {
+                          "type": "integer"
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/openconnectService/{action}": {
+      "post": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Control the host OpenConnect (ocserv) service for OpenConnect inbounds: start, stop, restart, or reload (regenerate the server config from the saved inbound/clients and restart the daemon).",
+        "operationId": "post_panel_api_inbounds_openconnectService_action",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart",
+                "reload"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/openconnectProfile/{id}/{email}": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Download the .txt connection instructions for one client of an OpenConnect inbound: server address, username, password, and Cisco Secure Client (AnyConnect) / OpenConnect steps. It embeds the client password, so treat it like a config link.",
+        "operationId": "get_panel_api_inbounds_openconnectProfile_id_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "OpenConnect inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email on that inbound.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OpenConnect client instructions (.txt).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such OpenConnect inbound or client."
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/openconnectLogs": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Recent ocserv journal lines for the x-ui-ocserv service, with token-like strings redacted.",
+        "operationId": "get_panel_api_inbounds_openconnectLogs",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

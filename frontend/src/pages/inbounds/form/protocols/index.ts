@@ -8,6 +8,7 @@ export { default as MixedFields } from './mixed';
 export { default as MtprotoFields } from './mtproto';
 export { default as Ikev2Fields } from './ikev2';
 export { default as OpenvpnFields } from './openvpn';
+export { default as OpenconnectFields } from './openconnect';
 export { default as DnstunnelFields } from './dnstunnel';
 export { default as VlessFields } from './vless';
 export { default as AmneziawgFields } from './amneziawg';

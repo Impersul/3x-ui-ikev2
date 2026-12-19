@@ -47,6 +47,7 @@ RUN apk add --no-cache --update \
   openssl \
   strongswan \
   openvpn \
+  ocserv \
   python3 \
   iptables
 
@@ -75,6 +76,7 @@ ENV XUI_ENABLE_IKEV2="false"
 ENV XUI_ENABLE_OPENVPN="false"
 ENV XUI_ENABLE_DNSTUNNEL="false"
 ENV XUI_ENABLE_GOOSE="false"
+ENV XUI_ENABLE_OPENCONNECT="false"
 ENV XUI_DB_TYPE=""
 ENV XUI_DB_DSN=""
 EXPOSE 2053
@@ -88,6 +90,9 @@ EXPOSE 53/udp 53/tcp
 # GooseRelay exit default port; publish it so Google Apps Script can reach
 # the exit profile. Entry SOCKS5 stays on 127.0.0.1 inside the container.
 EXPOSE 8446/tcp
+# OpenConnect (ocserv) default port; publish your configured port instead
+# if the inbound uses a custom port. DTLS needs the UDP side too.
+EXPOSE 8447/tcp 8447/udp
 VOLUME [ "/etc/x-ui" ]
 CMD [ "./x-ui" ]
 ENTRYPOINT [ "/app/DockerEntrypoint.sh" ]

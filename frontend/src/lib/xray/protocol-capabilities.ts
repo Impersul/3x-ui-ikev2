@@ -122,7 +122,8 @@ export function canEnableSniffing(values: { protocol: string }): boolean {
     values.protocol !== 'tuic' &&
     values.protocol !== 'ikev2' &&
     values.protocol !== 'openvpn' &&
-    values.protocol !== 'dnstunnel'
+    values.protocol !== 'dnstunnel' &&
+    values.protocol !== 'openconnect'
   );
 }
 

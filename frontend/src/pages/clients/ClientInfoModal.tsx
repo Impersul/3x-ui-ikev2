@@ -54,6 +54,7 @@ const INBOUND_PROTOCOL_COLORS: Record<string, string> = {
   ikev2: 'green',
   openvpn: 'red',
   dnstunnel: 'geekblue',
+  openconnect: 'blue',
 };
 
 const INBOUND_CHIP_LIMIT = 1;
@@ -235,6 +236,34 @@ export default function ClientInfoModal({
         .filter((ib): ib is InboundOption => ib?.protocol === 'openvpn'),
     [client, inboundsById],
   );
+
+  const openconnectInbounds = useMemo(
+    () =>
+      (client?.inboundIds || [])
+        .map((id) => inboundsById?.[id])
+        .filter((ib): ib is InboundOption => ib?.protocol === 'openconnect'),
+    [client, inboundsById],
+  );
+
+  async function downloadOpenconnectProfile(inboundId: number) {
+    if (!client?.email || downloadingProfileId !== null) return;
+    setDownloadingProfileId(inboundId);
+    try {
+      const response = await fetch(
+        withBasePath(
+          `/panel/api/inbounds/openconnectProfile/${inboundId}/${encodeURIComponent(client.email)}`,
+        ),
+        { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } },
+      );
+      if (!response.ok) throw new Error('OpenConnect instructions download failed');
+      const content = await response.text();
+      FileManager.downloadTextFile(content, `${client.email}.txt`);
+    } catch (_) {
+      messageApi.error(t('pages.clients.openconnectProfileFailed'));
+    } finally {
+      setDownloadingProfileId(null);
+    }
+  }
 
   async function downloadOpenvpnProfile(inboundId: number) {
     if (!client?.email || downloadingProfileId !== null) return;
@@ -1077,6 +1106,28 @@ export default function ClientInfoModal({
                     >
                       {t('pages.clients.openvpnDownloadProfile')}
                       {openvpnInbounds.length > 1
+                        ? ` — ${formatInboundLabel(ib.tag, ib.remark)}`
+                        : ''}
+                    </Button>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {openconnectInbounds.length > 0 && client && (
+              <>
+                <Divider>{t('pages.clients.openconnectProfile')}</Divider>
+                <p style={{ marginTop: 0 }}>{t('pages.clients.openconnectProfileHint')}</p>
+                {openconnectInbounds.map((ib) => (
+                  <div key={`openconnect-${ib.id}`} style={{ marginBottom: 8 }}>
+                    <Button
+                      icon={<DownloadOutlined aria-hidden />}
+                      loading={downloadingProfileId === ib.id}
+                      disabled={downloadingProfileId !== null}
+                      onClick={() => void downloadOpenconnectProfile(ib.id)}
+                    >
+                      {t('pages.clients.openconnectDownloadProfile')}
+                      {openconnectInbounds.length > 1
                         ? ` — ${formatInboundLabel(ib.tag, ib.remark)}`
                         : ''}
                     </Button>

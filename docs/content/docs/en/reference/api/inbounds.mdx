@@ -159,6 +159,27 @@ _openapi:
         engine profiles (Soar, CottenDNS, MasterDNS) stop working immediately.
       url: '#rotate-the-profiles-for-one-client-of-a-dns-tunnel-inbound-all-three-old-engine-profiles-soar-cottendns-masterdns-stop-working-immediately'
     - depth: 2
+      title: 'OpenConnect (ocserv) daemon status for OpenConnect inbounds: whether
+        ocserv is installed, its version, whether the x-ui-ocserv service unit
+        is active, and the current client/session counts. error carries the
+        probe failure when the daemon cannot be queried.'
+      url: '#openconnect-ocserv-daemon-status-for-openconnect-inbounds-whether-ocserv-is-installed-its-version-whether-the-x-ui-ocserv-service-unit-is-active-and-the-current-clientsession-counts-error-carries-the-probe-failure-when-the-daemon-cannot-be-queried'
+    - depth: 2
+      title: 'Control the host OpenConnect (ocserv) service for OpenConnect inbounds:
+        start, stop, restart, or reload (regenerate the server config from the
+        saved inbound/clients and restart the daemon).'
+      url: '#control-the-host-openconnect-ocserv-service-for-openconnect-inbounds-start-stop-restart-or-reload-regenerate-the-server-config-from-the-saved-inboundclients-and-restart-the-daemon'
+    - depth: 2
+      title: 'Download the .txt connection instructions for one client of an
+        OpenConnect inbound: server address, username, password, and Cisco
+        Secure Client (AnyConnect) / OpenConnect steps. It embeds the client
+        password, so treat it like a config link.'
+      url: '#download-the-txt-connection-instructions-for-one-client-of-an-openconnect-inbound-server-address-username-password-and-cisco-secure-client-anyconnect--openconnect-steps-it-embeds-the-client-password-so-treat-it-like-a-config-link'
+    - depth: 2
+      title: Recent ocserv journal lines for the x-ui-ocserv service, with token-like
+        strings redacted.
+      url: '#recent-ocserv-journal-lines-for-the-x-ui-ocserv-service-with-token-like-strings-redacted'
+    - depth: 2
       title: Return every protocol URL (vless://, vmess://, trojan://, ss://,
         hysteria://, mtproto) across all inbounds and all of their clients.
         Links are rendered through the subscription engine, so the configured
@@ -385,6 +406,23 @@ _openapi:
           old engine profiles (Soar, CottenDNS, MasterDNS) stop working
           immediately.
         id: rotate-the-profiles-for-one-client-of-a-dns-tunnel-inbound-all-three-old-engine-profiles-soar-cottendns-masterdns-stop-working-immediately
+      - content: 'OpenConnect (ocserv) daemon status for OpenConnect inbounds: whether
+          ocserv is installed, its version, whether the x-ui-ocserv service unit
+          is active, and the current client/session counts. error carries the
+          probe failure when the daemon cannot be queried.'
+        id: openconnect-ocserv-daemon-status-for-openconnect-inbounds-whether-ocserv-is-installed-its-version-whether-the-x-ui-ocserv-service-unit-is-active-and-the-current-clientsession-counts-error-carries-the-probe-failure-when-the-daemon-cannot-be-queried
+      - content: 'Control the host OpenConnect (ocserv) service for OpenConnect
+          inbounds: start, stop, restart, or reload (regenerate the server
+          config from the saved inbound/clients and restart the daemon).'
+        id: control-the-host-openconnect-ocserv-service-for-openconnect-inbounds-start-stop-restart-or-reload-regenerate-the-server-config-from-the-saved-inboundclients-and-restart-the-daemon
+      - content: 'Download the .txt connection instructions for one client of an
+          OpenConnect inbound: server address, username, password, and Cisco
+          Secure Client (AnyConnect) / OpenConnect steps. It embeds the client
+          password, so treat it like a config link.'
+        id: download-the-txt-connection-instructions-for-one-client-of-an-openconnect-inbound-server-address-username-password-and-cisco-secure-client-anyconnect--openconnect-steps-it-embeds-the-client-password-so-treat-it-like-a-config-link
+      - content: Recent ocserv journal lines for the x-ui-ocserv service, with
+          token-like strings redacted.
+        id: recent-ocserv-journal-lines-for-the-x-ui-ocserv-service-with-token-like-strings-redacted
       - content: Return every protocol URL (vless://, vmess://, trojan://, ss://,
           hysteria://, mtproto) across all inbounds and all of their clients.
           Links are rendered through the subscription engine, so the configured
@@ -529,7 +567,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbounds/list","method":"get"},{"path":"/panel/api/inbounds/move/{id}/preview","method":"post"},{"path":"/panel/api/inbounds/move/{id}/reserve","method":"post"},{"path":"/panel/api/inbounds/move/{id}/status","method":"get"},{"path":"/panel/api/inbounds/move/operation/{operation}/start","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/cancel","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/recover","method":"post"},{"path":"/panel/api/inbounds/move/enroll/{id}","method":"post"},{"path":"/panel/api/inboundMovePeer/identity","method":"get"},{"path":"/panel/api/inboundMovePeer/enroll","method":"post"},{"path":"/panel/api/inboundMovePeer/preflight","method":"post"},{"path":"/panel/api/inboundMovePeer/reserve","method":"post"},{"path":"/panel/api/inboundMovePeer/apply","method":"post"},{"path":"/panel/api/inboundMovePeer/status","method":"post"},{"path":"/panel/api/inboundMovePeer/recoveryStatus","method":"post"},{"path":"/panel/api/inbounds/trafficSnapshot","method":"get"},{"path":"/panel/api/inbounds/list/slim","method":"get"},{"path":"/panel/api/inbounds/summary","method":"get"},{"path":"/panel/api/inbounds/catalog","method":"get"},{"path":"/panel/api/inbounds/options","method":"get"},{"path":"/panel/api/inbounds/amneziawgKernelReadiness","method":"get"},{"path":"/panel/api/inbounds/ikev2Status","method":"get"},{"path":"/panel/api/inbounds/ikev2Service/{action}","method":"post"},{"path":"/panel/api/inbounds/ikev2Profile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/openvpnStatus","method":"get"},{"path":"/panel/api/inbounds/openvpnService/{action}","method":"post"},{"path":"/panel/api/inbounds/openvpnProfile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/dnstunnelStatus","method":"get"},{"path":"/panel/api/inbounds/dnstunnelService/{action}","method":"post"},{"path":"/panel/api/inbounds/dnstunnelProfile/{id}/{email}/{engine}","method":"get"},{"path":"/panel/api/inbounds/dnstunnelRotate/{id}/{email}","method":"post"},{"path":"/panel/api/inbounds/allLinks","method":"get"},{"path":"/panel/api/inbounds/get/{id}","method":"get"},{"path":"/panel/api/inbounds/{id}/info","method":"get"},{"path":"/panel/api/inbounds/{id}/clients","method":"get"},{"path":"/panel/api/inbounds/{id}/peerExport","method":"get"},{"path":"/panel/api/inbounds/add","method":"post"},{"path":"/panel/api/inbounds/del/{id}","method":"post"},{"path":"/panel/api/inbounds/bulkDel","method":"post"},{"path":"/panel/api/inbounds/update/{id}","method":"post"},{"path":"/panel/api/inbounds/checkTag","method":"post"},{"path":"/panel/api/inbounds/setEnable/{id}","method":"post"},{"path":"/panel/api/inbounds/{id}/guardedRemark","method":"post"},{"path":"/panel/api/inbounds/{id}/subSortIndex","method":"post"},{"path":"/panel/api/inbounds/{id}/resetTraffic","method":"post"},{"path":"/panel/api/inbounds/{id}/delAllClients","method":"post"},{"path":"/panel/api/inbounds/resetAllTraffics","method":"post"},{"path":"/panel/api/inbounds/import","method":"post"},{"path":"/panel/api/inbounds/pushClientTraffics","method":"post"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"get"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbounds/list","method":"get"},{"path":"/panel/api/inbounds/move/{id}/preview","method":"post"},{"path":"/panel/api/inbounds/move/{id}/reserve","method":"post"},{"path":"/panel/api/inbounds/move/{id}/status","method":"get"},{"path":"/panel/api/inbounds/move/operation/{operation}/start","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/cancel","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/recover","method":"post"},{"path":"/panel/api/inbounds/move/enroll/{id}","method":"post"},{"path":"/panel/api/inboundMovePeer/identity","method":"get"},{"path":"/panel/api/inboundMovePeer/enroll","method":"post"},{"path":"/panel/api/inboundMovePeer/preflight","method":"post"},{"path":"/panel/api/inboundMovePeer/reserve","method":"post"},{"path":"/panel/api/inboundMovePeer/apply","method":"post"},{"path":"/panel/api/inboundMovePeer/status","method":"post"},{"path":"/panel/api/inboundMovePeer/recoveryStatus","method":"post"},{"path":"/panel/api/inbounds/trafficSnapshot","method":"get"},{"path":"/panel/api/inbounds/list/slim","method":"get"},{"path":"/panel/api/inbounds/summary","method":"get"},{"path":"/panel/api/inbounds/catalog","method":"get"},{"path":"/panel/api/inbounds/options","method":"get"},{"path":"/panel/api/inbounds/amneziawgKernelReadiness","method":"get"},{"path":"/panel/api/inbounds/ikev2Status","method":"get"},{"path":"/panel/api/inbounds/ikev2Service/{action}","method":"post"},{"path":"/panel/api/inbounds/ikev2Profile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/openvpnStatus","method":"get"},{"path":"/panel/api/inbounds/openvpnService/{action}","method":"post"},{"path":"/panel/api/inbounds/openvpnProfile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/dnstunnelStatus","method":"get"},{"path":"/panel/api/inbounds/dnstunnelService/{action}","method":"post"},{"path":"/panel/api/inbounds/dnstunnelProfile/{id}/{email}/{engine}","method":"get"},{"path":"/panel/api/inbounds/dnstunnelRotate/{id}/{email}","method":"post"},{"path":"/panel/api/inbounds/openconnectStatus","method":"get"},{"path":"/panel/api/inbounds/openconnectService/{action}","method":"post"},{"path":"/panel/api/inbounds/openconnectProfile/{id}/{email}","method":"get"},{"path":"/panel/api/inbounds/openconnectLogs","method":"get"},{"path":"/panel/api/inbounds/allLinks","method":"get"},{"path":"/panel/api/inbounds/get/{id}","method":"get"},{"path":"/panel/api/inbounds/{id}/info","method":"get"},{"path":"/panel/api/inbounds/{id}/clients","method":"get"},{"path":"/panel/api/inbounds/{id}/peerExport","method":"get"},{"path":"/panel/api/inbounds/add","method":"post"},{"path":"/panel/api/inbounds/del/{id}","method":"post"},{"path":"/panel/api/inbounds/bulkDel","method":"post"},{"path":"/panel/api/inbounds/update/{id}","method":"post"},{"path":"/panel/api/inbounds/checkTag","method":"post"},{"path":"/panel/api/inbounds/setEnable/{id}","method":"post"},{"path":"/panel/api/inbounds/{id}/guardedRemark","method":"post"},{"path":"/panel/api/inbounds/{id}/subSortIndex","method":"post"},{"path":"/panel/api/inbounds/{id}/resetTraffic","method":"post"},{"path":"/panel/api/inbounds/{id}/delAllClients","method":"post"},{"path":"/panel/api/inbounds/resetAllTraffics","method":"post"},{"path":"/panel/api/inbounds/import","method":"post"},{"path":"/panel/api/inbounds/pushClientTraffics","method":"post"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"get"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"post"}]} showTitle />
     </>
   );
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/dnstunnel"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/mtproto"
+	"github.com/mhsanaei/3x-ui/v3/internal/openconnectserver"
 	"github.com/mhsanaei/3x-ui/v3/internal/openvpnserver"
 	"github.com/mhsanaei/3x-ui/v3/internal/strongswan"
 	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
@@ -234,6 +235,16 @@ func (l *Local) AddInbound(ctx context.Context, ib *model.Inbound) error {
 		}
 		return dnstunnel.GetManager().Reconcile(ctx, &inst)
 	}
+	if ib.Protocol == model.OpenConnect {
+		if !ib.Enable {
+			return nil
+		}
+		inst, ok := openconnectserver.InstanceFromInbound(ib)
+		if !ok {
+			return openconnectserver.GetManager().Reconcile(ctx, nil)
+		}
+		return openconnectserver.GetManager().Reconcile(ctx, &inst)
+	}
 	if ib.Protocol == model.OpenVPN {
 		if !ib.Enable {
 			return nil
@@ -357,6 +368,14 @@ func (l *Local) DelInbound(ctx context.Context, ib *model.Inbound) error {
 		}
 		return dnstunnel.GetManager().Reconcile(ctx, nil)
 	}
+	if ib.Protocol == model.OpenConnect {
+		// Same singleton care as ikev2: only drop the config when it
+		// belongs to this inbound (or is unknown).
+		if desiredID := openconnectserver.GetManager().DesiredInboundID(); desiredID != 0 && desiredID != ib.Id {
+			return nil
+		}
+		return openconnectserver.GetManager().Reconcile(ctx, nil)
+	}
 	if ib.Protocol == model.OpenVPN {
 		// Same singleton care as ikev2: only drop the config when it
 		// belongs to this inbound (or is unknown).
@@ -427,6 +446,9 @@ func (l *Local) DelInbound(ctx context.Context, ib *model.Inbound) error {
 func (l *Local) UpdateInbound(ctx context.Context, oldIb, newIb *model.Inbound) error {
 	if oldIb.Protocol == model.Dnstunnel || newIb.Protocol == model.Dnstunnel {
 		return l.updateDnstunnelInbound(ctx, oldIb, newIb)
+	}
+	if oldIb.Protocol == model.OpenConnect || newIb.Protocol == model.OpenConnect {
+		return l.updateOpenconnectInbound(ctx, oldIb, newIb)
 	}
 	if oldIb.Protocol == model.OpenVPN || newIb.Protocol == model.OpenVPN {
 		return l.updateOpenvpnInbound(ctx, oldIb, newIb)
@@ -543,6 +565,37 @@ func (l *Local) updateOpenvpnInbound(ctx context.Context, oldIb, newIb *model.In
 		return openvpnserver.GetManager().Reconcile(ctx, nil)
 	}
 	return openvpnserver.GetManager().Reconcile(ctx, &inst)
+}
+
+// updateOpenconnectInbound reconciles the singleton ocserv config; a
+// disabled second openconnect inbound must not tear down the enabled
+// one's config.
+func (l *Local) updateOpenconnectInbound(ctx context.Context, oldIb, newIb *model.Inbound) error {
+	if oldIb.Protocol == model.OpenConnect && newIb.Protocol != model.OpenConnect {
+		if oldIb.Enable {
+			if err := openconnectserver.GetManager().Reconcile(ctx, nil); err != nil {
+				return err
+			}
+		}
+		if !newIb.Enable {
+			return nil
+		}
+		return l.AddInbound(ctx, newIb)
+	}
+	if oldIb.Protocol != model.OpenConnect {
+		_ = l.DelInbound(ctx, oldIb)
+	}
+	if !newIb.Enable {
+		if oldIb.Enable {
+			return openconnectserver.GetManager().Reconcile(ctx, nil)
+		}
+		return nil
+	}
+	inst, ok := openconnectserver.InstanceFromInbound(newIb)
+	if !ok {
+		return openconnectserver.GetManager().Reconcile(ctx, nil)
+	}
+	return openconnectserver.GetManager().Reconcile(ctx, &inst)
 }
 
 // updateMtprotoInbound applies an inbound update without the Del+Add sequence
@@ -700,7 +753,7 @@ func (l *Local) AddUser(_ context.Context, ib *model.Inbound, userMap map[string
 		}
 		return nil
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel || ib.Protocol == model.OpenConnect {
 		return nil
 	}
 	return l.withUserAPI(func(api *xray.XrayAPI, target userMutationTarget) error {
@@ -758,7 +811,7 @@ func (l *Local) AddUsers(ctx context.Context, ib *model.Inbound, ops []UserAddOp
 		}
 		return errs
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel || ib.Protocol == model.OpenConnect {
 		return errs
 	}
 	if ib.Protocol == model.WireGuard {
@@ -791,7 +844,7 @@ func (l *Local) RemoveUser(_ context.Context, ib *model.Inbound, email string) e
 		}
 		return nil
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel || ib.Protocol == model.OpenConnect {
 		return nil
 	}
 	return l.withUserAPI(func(api *xray.XrayAPI, target userMutationTarget) error {
@@ -834,7 +887,7 @@ func (l *Local) RemoveUsers(ctx context.Context, ib *model.Inbound, emails []str
 		}
 		return errs
 	}
-	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel {
+	if ib.Protocol == model.MTProto || ib.Protocol == model.AmneziaWG || ib.Protocol == model.IKEv2 || ib.Protocol == model.OpenVPN || ib.Protocol == model.Dnstunnel || ib.Protocol == model.OpenConnect {
 		return errs
 	}
 	if ib.Protocol == model.WireGuard {

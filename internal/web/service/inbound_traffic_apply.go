@@ -165,6 +165,10 @@ func (s *InboundService) applyTrafficMutationBatch(b *trafficMutationBatch) bool
 			s.applyLocalDnstunnel(plan.inbound.Id)
 			continue
 		}
+		if plan.inbound.Protocol == model.OpenConnect {
+			s.applyLocalOpenconnect(plan.inbound.Id)
+			continue
+		}
 		rt, err := s.runtimeFor(&plan.inbound)
 		if err == nil {
 			switch plan.action {

@@ -10,6 +10,7 @@ import { MtprotoInboundSettingsSchema } from './mtproto';
 import { OpenvpnInboundSettingsSchema } from './openvpn';
 import { ShadowsocksInboundSettingsSchema } from './shadowsocks';
 import { DnstunnelInboundSettingsSchema } from './dnstunnel';
+import { OpenconnectInboundSettingsSchema } from './openconnect';
 import { TrojanInboundSettingsSchema } from './trojan';
 import { TuicInboundSettingsSchema } from './tuic';
 import { TunInboundSettingsSchema } from './tun';
@@ -28,6 +29,7 @@ export * from './mtproto';
 export * from './openvpn';
 export * from './shadowsocks';
 export * from './dnstunnel';
+export * from './openconnect';
 export * from './trojan';
 export * from './tuic';
 export * from './tun';
@@ -59,5 +61,6 @@ export const InboundSettingsSchema = z.discriminatedUnion('protocol', [
   z.object({ protocol: z.literal('ikev2'), settings: Ikev2InboundSettingsSchema }),
   z.object({ protocol: z.literal('openvpn'), settings: OpenvpnInboundSettingsSchema }),
   z.object({ protocol: z.literal('dnstunnel'), settings: DnstunnelInboundSettingsSchema }),
+  z.object({ protocol: z.literal('openconnect'), settings: OpenconnectInboundSettingsSchema }),
 ]);
 export type InboundSettings = z.infer<typeof InboundSettingsSchema>;
