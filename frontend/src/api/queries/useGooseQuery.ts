@@ -5,13 +5,15 @@ import { parseMsg } from '@/utils/zodValidate';
 import {
   GooseEnvSchema,
   GooseListSchema,
+  GoosePCConfigSchema,
   GooseSpecSchema,
   type GooseEnv,
+  type GoosePCConfig,
   type GooseRecord,
   type GooseSpec,
 } from '@/schemas/api/goose';
 
-export type { GooseEnv, GooseRecord, GooseSpec };
+export type { GooseEnv, GoosePCConfig, GooseRecord, GooseSpec };
 
 const JSON_HEADERS = { headers: { 'Content-Type': 'application/json' } };
 const GOOSE_KEY = ['goose'] as const;
@@ -118,6 +120,20 @@ export async function importGoosePreview(
   if (!msg?.success) throw new Error(msg?.msg || 'Import failed');
   const obj = msg.obj as { spec: unknown; key: string };
   return { spec: GooseSpecSchema.parse(obj.spec), key: obj.key };
+}
+
+export async function fetchGoosePCConfig(
+  id: number,
+  socksPort: number,
+  deployments: { id: string; account?: string }[],
+): Promise<GoosePCConfig> {
+  const msg = await HttpUtil.post(
+    `/panel/api/goose/pcConfig/${id}`,
+    { socksPort, deployments },
+    { ...JSON_HEADERS, silent: true },
+  );
+  if (!msg?.success) throw new Error(msg?.msg || 'PC config export failed');
+  return GoosePCConfigSchema.parse(msg.obj);
 }
 
 export async function testGoose(id: number) {

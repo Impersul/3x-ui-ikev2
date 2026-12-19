@@ -36,6 +36,7 @@ func (a *GooseController) initRouter(g *gin.RouterGroup) {
 	g.POST("/del/:id", a.del)
 	g.POST("/service/:id/:action", a.serviceAction)
 	g.POST("/import", a.importPreview)
+	g.POST("/pcConfig/:id", a.pcConfig)
 	g.POST("/test/:id", a.test)
 }
 
@@ -177,6 +178,31 @@ func (a *GooseController) importPreview(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "no-store")
 	jsonObj(c, map[string]any{"spec": spec, "key": key}, nil)
+}
+
+// pcConfig exports a ready PC client_config.json. Secret response:
+// explicit admin action only, no-store, never logged.
+func (a *GooseController) pcConfig(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.goose.toasts.pcConfig"), err)
+		return
+	}
+	var req struct {
+		SocksPort   int                `json:"socksPort,omitempty"`
+		Deployments []goose.Deployment `json:"deployments,omitempty"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.goose.toasts.pcConfig"), err)
+		return
+	}
+	export, err := a.gooseService.PCClientConfig(id, req.SocksPort, req.Deployments)
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.goose.toasts.pcConfig"), err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	jsonObj(c, export, nil)
 }
 
 func (a *GooseController) test(c *gin.Context) {

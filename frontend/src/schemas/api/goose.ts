@@ -47,6 +47,14 @@ export const GooseEnvSchema = z.looseObject({
   pinned: z.string(),
 });
 
+export const GoosePCConfigSchema = z.looseObject({
+  filename: z.string(),
+  config: z.string(),
+  socksPort: z.number(),
+  version: z.string(),
+});
+
+export type GoosePCConfig = z.infer<typeof GoosePCConfigSchema>;
 export type GooseSpec = z.infer<typeof GooseSpecSchema>;
 export type GooseRecord = z.infer<typeof GooseRecordSchema>;
 export type GooseEnv = z.infer<typeof GooseEnvSchema>;

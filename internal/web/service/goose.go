@@ -304,6 +304,36 @@ func (s *GooseService) AppsScript(id int) (string, error) {
 	return spec.AppsScript(), nil
 }
 
+// GoosePCConfig is an explicit admin export of a ready PC
+// goose-client config. Secret: contains key + deployment IDs.
+type GoosePCConfig struct {
+	Filename  string `json:"filename"`
+	Config    string `json:"config"`
+	SocksPort int    `json:"socksPort"`
+	Version   string `json:"version"`
+}
+
+// PCClientConfig exports client_config.json for a PC. Entry profiles
+// use stored deployments/settings; exit profiles require deployments
+// from the export dialog, which are used once and not persisted.
+func (s *GooseService) PCClientConfig(id int, socksPort int, deployments []goose.Deployment) (*GoosePCConfig, error) {
+	row, spec, err := s.row(id)
+	if err != nil {
+		return nil, err
+	}
+	if socksPort == 0 {
+		socksPort = goose.DefaultPCSocksPort
+	}
+	raw, err := spec.PCClientConfigJSON(row.Key, socksPort, deployments)
+	if err != nil {
+		return nil, err
+	}
+	return &GoosePCConfig{
+		Filename: goose.PCConfigFilename, Config: string(raw),
+		SocksPort: socksPort, Version: goose.Version,
+	}, nil
+}
+
 // ImportPreview decodes a pairing code into an entry spec for review.
 func (s *GooseService) ImportPreview(code, name string) (*goose.Spec, string, error) {
 	pairing, err := goose.DecodePairing(code)

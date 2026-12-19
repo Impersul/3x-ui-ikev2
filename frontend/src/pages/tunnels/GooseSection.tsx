@@ -23,6 +23,7 @@ import {
   CodeOutlined,
   CopyOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EditOutlined,
   FileTextOutlined,
   ImportOutlined,
@@ -39,6 +40,7 @@ import {
   fetchGooseAppsScript,
   fetchGooseLogs,
   fetchGoosePairing,
+  fetchGoosePCConfig,
   importGoosePreview,
   testGoose,
   useGooseEnvQuery,
@@ -88,6 +90,13 @@ export default function GooseSection() {
   const [importCode, setImportCode] = useState('');
   const [importName, setImportName] = useState('goose-main');
   const [logs, setLogs] = useState('');
+  const [pcProfile, setPcProfile] = useState<GooseRecord | null>(null);
+  const [pcSocksPort, setPcSocksPort] = useState(1080);
+  const [pcDeployments, setPcDeployments] = useState<{ id: string; account: string }[]>([
+    { id: '', account: 'acct-a' },
+  ]);
+  const [pcConfig, setPcConfig] = useState('');
+  const [pcBusy, setPcBusy] = useState(false);
 
   const patch = (p: Partial<GooseSpec>) => setSpec((s) => ({ ...s, ...p }));
   const deployments = spec.deployments ?? [];
@@ -190,6 +199,36 @@ export default function GooseSection() {
     } catch (err) {
       messageApi.error(err instanceof Error ? err.message : t('somethingWentWrong'));
     }
+  };
+  const openPcConfig = (profile: GooseRecord) => {
+    setPcProfile(profile);
+    setPcSocksPort(1080);
+    setPcDeployments([{ id: '', account: 'acct-a' }]);
+    setPcConfig('');
+  };
+  const generatePcConfig = async () => {
+    if (!pcProfile) return;
+    setPcBusy(true);
+    try {
+      const deployments =
+        pcProfile.spec.role === 'exit'
+          ? pcDeployments.filter((d) => d.id.trim() !== '')
+          : [];
+      const exported = await fetchGoosePCConfig(pcProfile.id, pcSocksPort, deployments);
+      setPcConfig(exported.config);
+    } catch (err) {
+      messageApi.error(err instanceof Error ? err.message : t('somethingWentWrong'));
+    } finally {
+      setPcBusy(false);
+    }
+  };
+  const downloadPcConfig = () => {
+    const url = URL.createObjectURL(new Blob([pcConfig], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'client_config.json';
+    a.click();
+    URL.revokeObjectURL(url);
   };
   const copy = async (text: string) => {
     await navigator.clipboard.writeText(text);
@@ -344,6 +383,13 @@ export default function GooseSection() {
                         </Button>
                       </>
                     )}
+                    <Button
+                      size="small"
+                      icon={<DownloadOutlined aria-hidden />}
+                      onClick={() => openPcConfig(profile)}
+                    >
+                      {t('pages.goose.pcConfig')}
+                    </Button>
                     <Button
                       size="small"
                       icon={<FileTextOutlined aria-hidden />}
@@ -656,6 +702,127 @@ export default function GooseSection() {
             placeholder="goose1-..."
             onChange={(e) => setImportCode(e.target.value)}
           />
+        </Space>
+      </Modal>
+
+      <Modal
+        open={!!pcProfile}
+        title={t('pages.goose.pcConfigTitle')}
+        width={760}
+        footer={[
+          <Button key="generate" type="primary" loading={pcBusy} onClick={generatePcConfig}>
+            {t('pages.goose.pcGenerate')}
+          </Button>,
+          <Button
+            key="download"
+            icon={<DownloadOutlined aria-hidden />}
+            disabled={!pcConfig}
+            onClick={downloadPcConfig}
+          >
+            {t('pages.goose.pcDownload')}
+          </Button>,
+          <Button
+            key="copy"
+            icon={<CopyOutlined aria-hidden />}
+            disabled={!pcConfig}
+            onClick={() => copy(pcConfig)}
+          >
+            {t('pages.goose.copy')}
+          </Button>,
+          <Button key="close" onClick={() => setPcProfile(null)}>
+            {t('close')}
+          </Button>,
+        ]}
+        onCancel={() => setPcProfile(null)}
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Alert type="warning" showIcon message={t('pages.goose.pcWarning')} />
+          <Typography.Text>{t('pages.goose.pcSteps', { port: pcSocksPort })}</Typography.Text>
+          <Typography.Link
+            href="https://github.com/kianmhz/GooseRelayVPN/releases/download/v1.7.1/GooseRelayVPN-client-v1.7.1-windows-amd64.zip"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('pages.goose.pcDownloadClient')}
+          </Typography.Link>
+          <div>
+            {label(t('pages.goose.pcSocksPort'))}
+            <br />
+            <InputNumber
+              aria-label={t('pages.goose.pcSocksPort')}
+              value={pcSocksPort}
+              min={1}
+              max={65535}
+              onChange={(v) => {
+                setPcSocksPort(v ?? 1080);
+                setPcConfig('');
+              }}
+            />
+          </div>
+          {pcProfile?.spec.role === 'exit' && (
+            <div>
+              {label(t('pages.goose.deployments'))}
+              <Space direction="vertical" style={{ width: '100%' }}>
+                {pcDeployments.map((d, i) => (
+                  <Space key={i} style={{ width: '100%' }}>
+                    <Input
+                      aria-label={t('pages.goose.deploymentId')}
+                      value={d.id}
+                      placeholder="AKfycb..."
+                      style={{ width: 340 }}
+                      onChange={(e) => {
+                        const next = [...pcDeployments];
+                        next[i] = { ...next[i], id: e.target.value };
+                        setPcDeployments(next);
+                        setPcConfig('');
+                      }}
+                    />
+                    <Input
+                      aria-label={t('pages.goose.account')}
+                      value={d.account}
+                      placeholder="acct-a"
+                      style={{ width: 120 }}
+                      onChange={(e) => {
+                        const next = [...pcDeployments];
+                        next[i] = { ...next[i], account: e.target.value };
+                        setPcDeployments(next);
+                        setPcConfig('');
+                      }}
+                    />
+                    <Button
+                      danger
+                      icon={<DeleteOutlined aria-hidden />}
+                      onClick={() =>
+                        setPcDeployments(pcDeployments.filter((_, j) => j !== i))
+                      }
+                    />
+                  </Space>
+                ))}
+                <Button
+                  icon={<PlusOutlined aria-hidden />}
+                  onClick={() =>
+                    setPcDeployments([...pcDeployments, { id: '', account: '' }])
+                  }
+                >
+                  {t('pages.goose.addDeployment')}
+                </Button>
+                <Typography.Text type="secondary">
+                  {t('pages.goose.pcExitDeploymentsHint')}
+                </Typography.Text>
+              </Space>
+            </div>
+          )}
+          {pcProfile?.spec.role === 'entry' && (
+            <Typography.Text type="secondary">{t('pages.goose.pcEntryHint')}</Typography.Text>
+          )}
+          {pcConfig && (
+            <Input.TextArea
+              aria-label={t('pages.goose.pcConfig')}
+              value={pcConfig}
+              readOnly
+              rows={14}
+            />
+          )}
         </Space>
       </Modal>
 

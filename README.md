@@ -250,6 +250,28 @@ servers (menu **34** or `XUI_INSTALL_GOOSE=true`). Then, in order:
    domain/IP with port **2089**, SNI/Host unchanged — or point an
    app at SOCKS5 `127.0.0.1:10808` on the Iran server itself.
 
+**PC client instead of the Iran entry:** any Goose profile has a
+**PC client config** button. It exports a ready upstream
+`client_config.json` (PC SOCKS5 `127.0.0.1:1080` by default,
+editable in the dialog). From an entry profile it uses the saved
+deployment IDs/settings; from the foreign exit profile you paste
+the Deployment ID(s) into the export dialog (used once, not saved).
+The file contains the tunnel key and deployment IDs — keep it
+private like a password. On Windows: download
+[goose-client v1.7.1 (windows-amd64)](https://github.com/kianmhz/GooseRelayVPN/releases/download/v1.7.1/GooseRelayVPN-client-v1.7.1-windows-amd64.zip),
+extract it, put the downloaded `client_config.json` next to
+`goose-client.exe`, then in that folder run:
+
+```cmd
+.\goose-client.exe -config client_config.json
+```
+
+Set your browser/app SOCKS5 proxy to `127.0.0.1` port **1080**
+(or your chosen port) with Proxy DNS / `socks5h` enabled, and keep
+the goose-client window open. Flow: PC SOCKS5 → Google Apps Script
+deployment → foreign goose-server → internet; no Iran server
+needed for this mode.
+
 Limits: **TCP only** (no UDP, gaming or calls), about **20,000
 Apps Script calls/day per Google account** shared by that account's
 deployments (label deployments by account; 2–3 accounts help, more

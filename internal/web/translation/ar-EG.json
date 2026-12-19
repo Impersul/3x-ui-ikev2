@@ -3174,8 +3174,19 @@
         "pairing": "Goose pairing code",
         "appsScript": "Apps Script code",
         "import": "Goose pairing imported",
-        "test": "Goose test"
-      }
+        "test": "Goose test",
+        "pcConfig": "Goose PC client config"
+      },
+      "pcConfig": "PC client config",
+      "pcConfigTitle": "PC goose-client config (Windows)",
+      "pcWarning": "This file contains the tunnel secret key and deployment IDs. Keep it private like a password; anyone with it can use your exit and Apps Script quota. TCP only, about 20,000 Apps Script calls/day per Google account.",
+      "pcSteps": "1) Download GooseRelayVPN client v1.7.1 for Windows below and extract it. 2) Generate here, download client_config.json into the same folder as goose-client.exe. 3) In that folder open cmd/PowerShell and run: .\\goose-client.exe -config client_config.json  4) Set your browser/app SOCKS5 proxy to 127.0.0.1 port {port}, with Proxy DNS / socks5h enabled. Keep the goose-client window open while using it.",
+      "pcDownloadClient": "Download goose-client v1.7.1 (Windows amd64)",
+      "pcSocksPort": "PC SOCKS5 port (127.0.0.1)",
+      "pcGenerate": "Generate config",
+      "pcDownload": "Download client_config.json",
+      "pcExitDeploymentsHint": "Exit profiles do not store deployment IDs. Paste the Deployment ID(s) from your Google Apps Script deployment here; they are used only for this export and are not saved.",
+      "pcEntryHint": "Uses this entry profile's saved deployment IDs, SNI, coalesce and idle-slot settings. Only the PC SOCKS5 port changes."
     }
   },
   "tgbot": {

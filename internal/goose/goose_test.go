@@ -246,6 +246,79 @@ func TestForwarderLoopback(t *testing.T) {
 	}
 }
 
+func TestPCClientConfigFromEntryGolden(t *testing.T) {
+	spec := &Spec{
+		Name: "goose-main", Role: RoleEntry, CoalesceMs: 30, IdleSlots: 2,
+		Deployments: []Deployment{
+			{ID: "AKfycbExampleDeploymentId123456", Account: "acct-a"},
+			{ID: "AKfycbSecondDeploymentId1234567"},
+		},
+	}
+	if err := spec.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := spec.PCClientConfigJSON(testKey, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{
+  "debug_timing": false,
+  "socks_host": "127.0.0.1",
+  "socks_port": 1080,
+  "google_host": "216.239.38.120",
+  "sni": [
+    "www.google.com",
+    "mail.google.com",
+    "accounts.google.com"
+  ],
+  "script_keys": [
+    {
+      "account": "acct-a",
+      "id": "AKfycbExampleDeploymentId123456"
+    },
+    "AKfycbSecondDeploymentId1234567"
+  ],
+  "tunnel_key": "` + testKey + `",
+  "coalesce_step_ms": 30,
+  "idle_slots_per_bucket": 2
+}
+`
+	if string(raw) != want {
+		t.Fatalf("pc config mismatch:\n%s\nwant:\n%s", raw, want)
+	}
+}
+
+func TestPCClientConfigFromExitNeedsDeployments(t *testing.T) {
+	spec := &Spec{Name: "goose-main", Role: RoleExit, PublicAddress: "203.0.113.10"}
+	if err := spec.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := spec.PCClientConfigJSON(testKey, 1080, nil); err == nil {
+		t.Fatal("exit export without deployments accepted")
+	}
+	raw, err := spec.PCClientConfigJSON(testKey, 11080, []Deployment{
+		{ID: "https://script.google.com/macros/s/AKfycbExampleDeploymentId123456/exec", Account: "acct-a"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg["socks_port"] != float64(11080) || cfg["tunnel_key"] != testKey {
+		t.Fatalf("bad pc config %v", cfg)
+	}
+	if _, err := spec.PCClientConfigJSON(testKey, 70000, []Deployment{
+		{ID: "AKfycbExampleDeploymentId123456"},
+	}); err == nil {
+		t.Fatal("invalid socks port accepted")
+	}
+	if PCConfigFilename != "client_config.json" {
+		t.Fatal(PCConfigFilename)
+	}
+}
+
 func TestRedactLogs(t *testing.T) {
 	out := RedactLogs("key " + testKey + " deployment AKfycbExampleDeploymentId123456 ok")
 	if strings.Contains(out, testKey) || strings.Contains(out, "AKfycb") {

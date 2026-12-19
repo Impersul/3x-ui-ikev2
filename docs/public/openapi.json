@@ -21077,6 +21077,47 @@
         }
       }
     },
+    "/panel/api/goose/pcConfig/{id}": {
+      "post": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Export a ready PC goose-client client_config.json (secret: tunnel key + deployment IDs, no-store). Body {socksPort?, deployments?}: entry profiles use stored deployments/settings; exit profiles require deployments in the body, used once and not persisted. PC SOCKS5 defaults to 127.0.0.1:1080.",
+        "operationId": "post_panel_api_goose_pcConfig_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/goose/test/{id}": {
       "post": {
         "tags": [

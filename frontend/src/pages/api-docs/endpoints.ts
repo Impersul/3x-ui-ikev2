@@ -3235,6 +3235,13 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'POST',
+        path: '/panel/api/goose/pcConfig/:id',
+        summary:
+          'Export a ready PC goose-client client_config.json (secret: tunnel key + deployment IDs, no-store). Body {socksPort?, deployments?}: entry profiles use stored deployments/settings; exit profiles require deployments in the body, used once and not persisted. PC SOCKS5 defaults to 127.0.0.1:1080.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
         path: '/panel/api/goose/test/:id',
         summary:
           'Real test: exit healthz, or entry SOCKS CONNECT to the forward target through Apps Script (uses a little quota).',
