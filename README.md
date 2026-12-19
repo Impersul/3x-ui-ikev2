@@ -180,6 +180,9 @@ save. The code contains the tunnel secret key — send it only
 through a private channel. Open each carrier port in the firewall /
 cloud security group on the listening server (reverse direction:
 the Iran server listens; direct: the foreign server listens).
+FEC-UDP additionally needs its knock port open (UDP carrier
+port + 10000, or − 1000 if that would overflow), or that carrier
+stays Down while the others work.
 
 The Tunnels page shows every carrier's health (healthy / degraded /
 down / starting), which carrier is active, ping, and failover

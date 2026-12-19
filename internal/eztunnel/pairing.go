@@ -291,10 +291,13 @@ func SpecFromPairing(p *Pairing, name string) (*Spec, string, error) {
 		main.Proto58 = proto58
 		main.RawPeerIP = p.Address
 	} else if dials {
+		// Keep the peer address even when a CDN host is set: the
+		// CDN host only overrides where the main carrier dials,
+		// and clearing it in the edit form must not lose the
+		// other server's address.
+		main.PeerHost = p.Address
 		if p.Cdn != "" {
 			main.CdnHost = p.Cdn
-		} else {
-			main.PeerHost = p.Address
 		}
 	} else if p.Cdn != "" {
 		main.CdnHost = p.Cdn
@@ -327,8 +330,12 @@ func SpecFromPairing(p *Pairing, name string) (*Spec, string, error) {
 		}
 		bc := Carrier{Transport: bt, Port: intFromAny(b[1]), Enabled: true, IPv6: p.IPv6}
 		if dials {
+			// Backups dial the peer address directly on their
+			// own port. The main carrier's CDN host must not
+			// leak into them: a CDN edge only forwards to the
+			// main carrier's origin port, and non-HTTP backups
+			// (e.g. FEC-UDP) cannot use a CDN at all.
 			bc.PeerHost = main.PeerHost
-			bc.CdnHost = main.CdnHost
 		}
 		spec.Carriers = append(spec.Carriers, bc)
 	}

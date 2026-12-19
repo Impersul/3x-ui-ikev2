@@ -209,6 +209,36 @@ func TestPairingRoundTrip(t *testing.T) {
 	if len(imported.Carriers) != 2 || !imported.Failover.Enabled {
 		t.Fatal("failover backups lost in pairing")
 	}
+	// Regression (live vless-main setup): a CDN host on the main
+	// carrier must not swallow the peer address, and must not
+	// leak into backups — FEC-UDP ended up dialing the CDN
+	// domain on port 80 and clearing the CDN host left an empty
+	// peerHost that failed validation.
+	main, backup := imported.Carriers[0], imported.Carriers[1]
+	if main.PeerHost != "entry.example.com" || main.CdnHost != "cdn.example.com" {
+		t.Fatalf("main carrier peer/cdn wrong: %+v", main)
+	}
+	if backup.PeerHost != "entry.example.com" || backup.CdnHost != "" {
+		t.Fatalf("backup carrier peer/cdn wrong: %+v", backup)
+	}
+	config, err := imported.ConfigJSON(importedKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var root map[string]any
+	if err := json.Unmarshal(config, &root); err != nil {
+		t.Fatal(err)
+	}
+	paths, _ := root["paths"].([]any)
+	if len(paths) != 2 {
+		t.Fatalf("want 2 paths, got %d", len(paths))
+	}
+	if got := paths[0].(map[string]any)["addr"]; got != "cdn.example.com:443" {
+		t.Fatalf("main path addr = %v, want cdn.example.com:443", got)
+	}
+	if got := paths[1].(map[string]any)["addr"]; got != "entry.example.com:9000" {
+		t.Fatalf("backup path addr = %v, want entry.example.com:9000", got)
+	}
 	if len(imported.Allowed) != 1 || imported.Allowed[0] != "127.0.0.1:*" {
 		t.Fatalf("allowed targets wrong: %v", imported.Allowed)
 	}

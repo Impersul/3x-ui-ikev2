@@ -235,6 +235,15 @@ export default function TunnelFormModal({
               {carrier.transport === 'game' && (
                 <Alert type="info" showIcon message={t('pages.tunnels.gameWarning')} />
               )}
+              {carrier.transport === 'fec-udp' && (
+                <Alert
+                  type="info"
+                  showIcon
+                  message={`FEC-UDP also needs its knock port open (UDP ${
+                    carrier.port + 10000 <= 65535 ? carrier.port + 10000 : carrier.port - 1000
+                  }) on the listening server, or this carrier stays Down.`}
+                />
+              )}
               <Space wrap size="middle">
                 <div>
                   {label(t('pages.tunnels.transport'))}
