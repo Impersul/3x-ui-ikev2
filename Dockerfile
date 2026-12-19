@@ -74,6 +74,7 @@ ENV XUI_ENABLE_FAIL2BAN="true"
 ENV XUI_ENABLE_IKEV2="false"
 ENV XUI_ENABLE_OPENVPN="false"
 ENV XUI_ENABLE_DNSTUNNEL="false"
+ENV XUI_ENABLE_GOOSE="false"
 ENV XUI_DB_TYPE=""
 ENV XUI_DB_DSN=""
 EXPOSE 2053
@@ -84,6 +85,9 @@ EXPOSE 443/tcp
 # DNS Tunnel runs inside the panel process; publish both 53/udp and
 # 53/tcp and delegate a subdomain to this host (NS/A records, see README).
 EXPOSE 53/udp 53/tcp
+# GooseRelay exit default port; publish it so Google Apps Script can reach
+# the exit profile. Entry SOCKS5 stays on 127.0.0.1 inside the container.
+EXPOSE 8446/tcp
 VOLUME [ "/etc/x-ui" ]
 CMD [ "./x-ui" ]
 ENTRYPOINT [ "/app/DockerEntrypoint.sh" ]

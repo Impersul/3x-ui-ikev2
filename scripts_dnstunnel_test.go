@@ -182,7 +182,7 @@ func TestScriptsDNSTunnelWiring(t *testing.T) {
 
 	contains("x-ui.sh", read("x-ui.sh"),
 		"32.${plain} DNS Tunnel",
-		"[0-33]",
+		"[0-34]",
 		"x-ui setup-dnstunnel",
 		`"setup-dnstunnel")`,
 		"setup_dnstunnel_for_lifecycle()",

@@ -49,6 +49,10 @@ services:
       # ip_forward sysctl is needed for DNS Tunnel. Note the host's own port 53
       # must be free to publish (e.g. no systemd-resolved stub conflict).
       XUI_ENABLE_DNSTUNNEL: "false"
+      # GooseRelay backup carrier: profiles are systemd services and do
+      # not run in Docker; use x-ui menu 34 on a normal host. Exit
+      # default port 8446/tcp would need publishing for Apps Script.
+      XUI_ENABLE_GOOSE: "false"
       # Memory tuning. The panel keeps RAM low via GOGC + periodic release; it no
       # longer sets a soft limit from total host RAM (no benefit, risks GC thrash).
       # XUI_GOGC: "75"              # lower = less RAM, slightly more CPU; GOGC env overrides

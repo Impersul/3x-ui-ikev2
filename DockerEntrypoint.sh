@@ -121,5 +121,12 @@ if [ "$XUI_ENABLE_DNSTUNNEL" = "true" ]; then
     echo "XUI_ENABLE_DNSTUNNEL=true: DNS Tunnel runs in the panel process; create a dnstunnel inbound in the panel and make sure 53/udp and 53/tcp are published and the subdomain is delegated (NS/A records)" >&2
 fi
 
+# GooseRelay profiles are systemd services on a normal host; in Docker
+# there is no systemd, so profiles cannot start. The flag only prints
+# this reminder (entry SOCKS5 would stay inside the container anyway).
+if [ "$XUI_ENABLE_GOOSE" = "true" ]; then
+    echo "XUI_ENABLE_GOOSE=true: GooseRelay profiles need systemd (x-ui menu 34 on a normal host); they do not run in Docker" >&2
+fi
+
 # Run x-ui
 exec /app/x-ui

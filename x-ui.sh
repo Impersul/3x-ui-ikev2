@@ -1735,6 +1735,7 @@ show_status() {
     show_openvpn_status
     show_dnstunnel_status
     show_eztunnel_status
+    show_goose_status
 }
 
 show_enable_status() {
@@ -2508,6 +2509,141 @@ eztunnel_menu() {
         *)
             echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
             eztunnel_menu
+            ;;
+    esac
+}
+
+# --- GooseRelay host setup ---------------------------------------------
+# GooseRelayVPN (https://github.com/Kianmhz/GooseRelayVPN, MIT) runs as
+# separate unmodified binaries the panel drives per profile (config in
+# /etc/goose/profiles, unit goose-NAME.service). Pinned release with
+# SHA256 verification; linux amd64/arm64 client+server builds.
+GOOSE_VERSION="1.7.1"
+GOOSE_SHA256_CLIENT_AMD64="6fc55a8f54522dacffecf17d965ec26db5589767a6ef964a2c7ab7ec79c77115"
+GOOSE_SHA256_CLIENT_ARM64="c2d4c92665d914fd3d694380b1e08d10c2b3b0ec5c5f8bb00d7164caa67e260e"
+GOOSE_SHA256_SERVER_AMD64="7917f68357bdb745ef058f8c7b01921eeb7ee4079cd8a7040108622cb29eb260"
+GOOSE_SHA256_SERVER_ARM64="36b6aae93555adf86730da433a4a70452c4b213ca3055a1d01f7de04fa3c73eb"
+
+setup_goose_for_lifecycle() {
+    local arch client_asset server_asset client_sha server_sha tmpdir kind asset sha
+    case "$(uname -m)" in
+        x86_64 | amd64)
+            arch="amd64"
+            client_sha="${GOOSE_SHA256_CLIENT_AMD64}"
+            server_sha="${GOOSE_SHA256_SERVER_AMD64}"
+            ;;
+        aarch64 | arm64)
+            arch="arm64"
+            client_sha="${GOOSE_SHA256_CLIENT_ARM64}"
+            server_sha="${GOOSE_SHA256_SERVER_ARM64}"
+            ;;
+        *)
+            echo -e "${red}GooseRelay has no panel build for $(uname -m); only x86_64 and aarch64 are supported.${plain}"
+            return 1
+            ;;
+    esac
+    client_asset="GooseRelayVPN-client-v${GOOSE_VERSION}-linux-${arch}.tar.gz"
+    server_asset="GooseRelayVPN-server-v${GOOSE_VERSION}-linux-${arch}.tar.gz"
+    tmpdir=$(mktemp -d) || return 1
+    for kind in client server; do
+        if [[ "${kind}" == "client" ]]; then
+            asset="${client_asset}"
+            sha="${client_sha}"
+        else
+            asset="${server_asset}"
+            sha="${server_sha}"
+        fi
+        echo -e "Downloading GooseRelay v${GOOSE_VERSION} (${asset})..."
+        if ! curl -fsSL -o "${tmpdir}/${asset}" "https://github.com/Kianmhz/GooseRelayVPN/releases/download/v${GOOSE_VERSION}/${asset}"; then
+            echo -e "${red}Download failed. Check network access to github.com.${plain}"
+            rm -rf "${tmpdir}"
+            return 1
+        fi
+        if ! echo "${sha}  ${tmpdir}/${asset}" | sha256sum -c - > /dev/null 2>&1; then
+            echo -e "${red}SHA256 verification failed for ${asset}; refusing to install.${plain}"
+            rm -rf "${tmpdir}"
+            return 1
+        fi
+        mkdir -p "${tmpdir}/${kind}"
+        if ! tar -xzf "${tmpdir}/${asset}" -C "${tmpdir}/${kind}"; then
+            echo -e "${red}Could not extract ${asset}.${plain}"
+            rm -rf "${tmpdir}"
+            return 1
+        fi
+        local found
+        found=$(find "${tmpdir}/${kind}" -name "goose-${kind}" -type f | head -n 1)
+        if [[ -z "${found}" ]]; then
+            echo -e "${red}goose-${kind} binary not found in ${asset}.${plain}"
+            rm -rf "${tmpdir}"
+            return 1
+        fi
+        command install -m 0755 "${found}" "/usr/local/bin/goose-${kind}"
+    done
+    mkdir -p /etc/goose/profiles
+    chmod 700 /etc/goose /etc/goose/profiles
+    rm -rf "${tmpdir}"
+    echo -e "${green}GooseRelay v${GOOSE_VERSION} installed to /usr/local/bin/goose-client and /usr/local/bin/goose-server.${plain}"
+    echo -e "Create profiles in the panel: Tunnels page, GooseRelay section. Exit (foreign) server: open its TCP port (default 8446) in your firewall / cloud security group so Google Apps Script can reach it."
+    return 0
+}
+
+goose_status() {
+    if [[ -x /usr/local/bin/goose-client && -x /usr/local/bin/goose-server ]]; then
+        echo -e "GooseRelay: ${green}v${GOOSE_VERSION}${plain} (/usr/local/bin/goose-client, /usr/local/bin/goose-server)"
+    else
+        echo -e "GooseRelay: ${yellow}not installed${plain} (menu 34 option 1, or XUI_INSTALL_GOOSE=true)"
+    fi
+    if command -v systemctl > /dev/null 2>&1; then
+        systemctl list-units 'goose-*.service' --no-pager 2>/dev/null | grep -E 'goose-.*\.service' || echo -e "No Goose profile services yet."
+    fi
+}
+
+remove_goose_host_config() {
+    # Profiles keep their panel rows; removing the binaries stops them.
+    if command -v systemctl > /dev/null 2>&1; then
+        for unit in $(systemctl list-unit-files 'goose-*.service' --no-legend 2>/dev/null | awk '{print $1}'); do
+            systemctl disable --now "${unit}" > /dev/null 2>&1
+            rm -f "/etc/systemd/system/${unit}"
+        done
+        systemctl daemon-reload > /dev/null 2>&1
+    fi
+    rm -f /usr/local/bin/goose-client /usr/local/bin/goose-server
+    echo -e "${green}GooseRelay binaries and profile services removed. Profile configs kept in /etc/goose/profiles; delete profiles in the panel to remove rows.${plain}"
+}
+
+show_goose_status() {
+    [[ -x /usr/local/bin/goose-client ]] || return 0
+    echo -e "GooseRelay state: ${green}v${GOOSE_VERSION}${plain}"
+}
+
+goose_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Update GooseRelay Binaries (pinned v${GOOSE_VERSION}, SHA256 verified)"
+    echo -e "${green}\t2.${plain} Status"
+    echo -e "${green}\t3.${plain} Remove GooseRelay Binaries + Profile Services (keeps configs)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0)
+            show_menu
+            ;;
+        1)
+            setup_goose_for_lifecycle
+            goose_menu
+            ;;
+        2)
+            goose_status
+            goose_menu
+            ;;
+        3)
+            confirm "Remove GooseRelay binaries and stop all profile services?" "n"
+            if [[ $? == 0 ]]; then
+                remove_goose_host_config
+            fi
+            goose_menu
+            ;;
+        *)
+            echo -e "${red}Invalid option. Please select a valid number.${plain}\n"
+            goose_menu
             ;;
     esac
 }
@@ -5173,6 +5309,7 @@ show_usage() {
 │  ${blue}x-ui setup-openvpn${plain}         - Setup OpenVPN host               │
 │  ${blue}x-ui setup-dnstunnel${plain}       - Setup DNS Tunnel host            │
 │  ${blue}x-ui setup-eztunnel${plain}        - Setup EZTunnel host              │
+│  ${blue}x-ui setup-goose${plain}           - Setup GooseRelay host            │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
@@ -5228,10 +5365,11 @@ show_menu() {
 │  ${green}31.${plain} OpenVPN                                  │
 │  ${green}32.${plain} DNS Tunnel                               │
 │  ${green}33.${plain} EZTunnel                                 │
+│  ${green}34.${plain} GooseRelay (backup carrier)              │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-33]: " num
+    echo && read -rp "Please enter your selection [0-34]: " num
 
     case "${num}" in
         0)
@@ -5336,8 +5474,11 @@ show_menu() {
         33)
             eztunnel_menu
             ;;
+        34)
+            goose_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-33]"
+            LOGE "Please enter the correct number [0-34]"
             ;;
     esac
 }
@@ -5388,6 +5529,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-eztunnel")
             setup_eztunnel_for_lifecycle "${2:-update}"
+            ;;
+        "setup-goose")
+            setup_goose_for_lifecycle "${2:-update}"
             ;;
         "update")
             check_install 0 && update 0

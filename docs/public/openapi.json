@@ -7899,6 +7899,10 @@
       "description": "EZTunnel sidecar tunnels between an Iran entry panel and a foreign exit panel. The panel generates the upstream config, systemd unit and pairing code; the eztunnel binary (pinned, AGPL-3.0) runs as a separate service per tunnel. Pairing codes and tunnel keys are secrets."
     },
     {
+      "name": "GooseRelay (backup carrier)",
+      "description": "GooseRelayVPN backup carrier: entry profile (Iran) runs goose-client with localhost SOCKS5 plus an optional fixed TCP forward, traffic goes through the user Google Apps Script deployment to the exit profile (foreign) goose-server. Separate unmodified MIT binaries, pinned. TCP only, about 20k Apps Script calls/day per Google account. Pairing codes, keys and deployment IDs are secrets."
+    },
+    {
       "name": "REALITY watch",
       "description": "Spare targets per REALITY inbound. Every 10 minutes the panel checks each watched target from this server; after 3 failed checks in a row, an inbound with auto switch on moves to the first spare that passes the same check and a real REALITY connection through a throwaway Xray server and client. Inbounds on nodes, and targets on this machine or the LAN (a bare port, a unix socket, a private address), are not checked."
     },
@@ -20670,6 +20674,427 @@
         ],
         "summary": "Stop the running transport test.",
         "operationId": "post_panel_api_tunnels_check_stop",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/list": {
+      "get": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "List Goose profiles with masked deployment IDs and live health: service state, healthz/SOCKS detail, forward state and last upstream stats line.",
+        "operationId": "get_panel_api_goose_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/env": {
+      "get": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Whether goose-client/goose-server are installed, version, and pinned version.",
+        "operationId": "get_panel_api_goose_env",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/add": {
+      "post": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Create a profile from {spec, key?}. Exit role needs publicAddress; entry role needs Apps Script deployments. Empty key generates one. Writes config (0600) + systemd unit and starts it.",
+        "operationId": "post_panel_api_goose_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/update/{id}": {
+      "post": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Update a profile (empty key/deployments keep stored values), regenerate config/unit and restart.",
+        "operationId": "post_panel_api_goose_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/del/{id}": {
+      "post": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Stop and delete a profile, its unit, config and forward.",
+        "operationId": "post_panel_api_goose_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/service/{id}/{action}": {
+      "post": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Start, stop or restart a profile service (and its entry forward).",
+        "operationId": "post_panel_api_goose_service_id_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/logs/{id}": {
+      "get": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Recent journal lines for the profile unit, secret-like tokens redacted.",
+        "operationId": "get_panel_api_goose_logs_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/pairing/{id}": {
+      "get": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Export the goose1- pairing code from an exit profile for the entry panel. Contains the tunnel secret key; treat as a credential.",
+        "operationId": "get_panel_api_goose_pairing_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/appsScript/{id}": {
+      "get": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Generated Google Apps Script forwarder code for an exit profile, relay URL filled in, no tunnel key inside.",
+        "operationId": "get_panel_api_goose_appsScript_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/import": {
+      "post": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Decode a goose1- pairing code into an entry spec + key preview. Add deployment IDs, then call add to save.",
+        "operationId": "post_panel_api_goose_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/goose/test/{id}": {
+      "post": {
+        "tags": [
+          "GooseRelay (backup carrier)"
+        ],
+        "summary": "Real test: exit healthz, or entry SOCKS CONNECT to the forward target through Apps Script (uses a little quota).",
+        "operationId": "post_panel_api_goose_test_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",

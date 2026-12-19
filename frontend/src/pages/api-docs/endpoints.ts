@@ -3157,6 +3157,93 @@ export const sections: readonly Section[] = [
   },
 
   {
+    id: 'goose',
+    title: 'GooseRelay (backup carrier)',
+    description:
+      'GooseRelayVPN backup carrier: entry profile (Iran) runs goose-client with localhost SOCKS5 plus an optional fixed TCP forward, traffic goes through the user Google Apps Script deployment to the exit profile (foreign) goose-server. Separate unmodified MIT binaries, pinned. TCP only, about 20k Apps Script calls/day per Google account. Pairing codes, keys and deployment IDs are secrets.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/goose/list',
+        summary:
+          'List Goose profiles with masked deployment IDs and live health: service state, healthz/SOCKS detail, forward state and last upstream stats line.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/goose/env',
+        summary: 'Whether goose-client/goose-server are installed, version, and pinned version.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/goose/add',
+        summary:
+          'Create a profile from {spec, key?}. Exit role needs publicAddress; entry role needs Apps Script deployments. Empty key generates one. Writes config (0600) + systemd unit and starts it.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/goose/update/:id',
+        summary:
+          'Update a profile (empty key/deployments keep stored values), regenerate config/unit and restart.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/goose/del/:id',
+        summary: 'Stop and delete a profile, its unit, config and forward.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/goose/service/:id/:action',
+        summary: 'Start, stop or restart a profile service (and its entry forward).',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' },
+          {
+            name: 'action',
+            in: 'path',
+            type: 'string',
+            enum: ['start', 'stop', 'restart'],
+            desc: 'Service action.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/goose/logs/:id',
+        summary: 'Recent journal lines for the profile unit, secret-like tokens redacted.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/goose/pairing/:id',
+        summary:
+          'Export the goose1- pairing code from an exit profile for the entry panel. Contains the tunnel secret key; treat as a credential.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/goose/appsScript/:id',
+        summary:
+          'Generated Google Apps Script forwarder code for an exit profile, relay URL filled in, no tunnel key inside.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/goose/import',
+        summary:
+          'Decode a goose1- pairing code into an entry spec + key preview. Add deployment IDs, then call add to save.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/goose/test/:id',
+        summary:
+          'Real test: exit healthz, or entry SOCKS CONNECT to the forward target through Apps Script (uses a little quota).',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+    ],
+  },
+
+  {
     id: 'reality-watch',
     title: 'REALITY watch',
     description:

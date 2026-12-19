@@ -271,6 +271,9 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	// Tunnels API — EZTunnel sidecar tunnels (Iran entry <-> foreign exit)
 	NewTunnelController(api.Group("/tunnels"))
 
+	// Goose API — GooseRelay backup carrier (Apps Script -> foreign exit)
+	NewGooseController(api.Group("/goose"))
+
 	// Settings + Xray config management live under the API surface too, so the
 	// same API token drives them. Paths are /panel/api/setting/* and
 	// /panel/api/xray/*.

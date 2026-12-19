@@ -56,6 +56,7 @@ func migrationModels() []any {
 		&model.InboundFallback{},
 		&model.Host{},
 		&model.EzTunnel{},
+		&model.GooseProfile{},
 		&model.HostTombstone{},
 		&model.NodeClientTraffic{},
 		&model.NodeClientIp{},

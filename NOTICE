@@ -22,3 +22,13 @@ EZTunnel tunnels:
   release with SHA256 verification by the installer); no EZTunnel
   code is copied into the panel. Source for the exact binary is the
   upstream repository at the v0.15.0 tag.
+
+GooseRelay backup carrier:
+
+- GooseRelayVPN v1.7.1 (MIT), https://github.com/Kianmhz/GooseRelayVPN
+  — see licenses/goose-LICENSE.txt. Run unmodified as separate
+  binaries (/usr/local/bin/goose-client and /usr/local/bin/goose-server,
+  downloaded from the upstream release with SHA256 verification by the
+  installer); no GooseRelay code is copied into the panel. The panel
+  generates the upstream JSON configs and a compatible Google Apps
+  Script forwarder for the user to deploy under their own account.

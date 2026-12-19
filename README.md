@@ -1,7 +1,7 @@
 # 3x-ui-ikev2
 
-A personal fork of the 3X-UI panel that adds three inbounds and a
-panel-to-panel tunnel page the upstream panel does not have:
+A personal fork of the 3X-UI panel that adds three inbounds, a
+panel-to-panel tunnel page and a GooseRelay backup carrier the upstream panel does not have:
 
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
   `.mobileconfig` profile, no app needed) and Android (strongSwan app or
@@ -26,6 +26,12 @@ panel-to-panel tunnel page the upstream panel does not have:
   Mirage), failover with 2–8 carriers behind one user port,
   pairing-code setup between panels, a simple health page, and a
   one-button transport test.
+- **GooseRelay backup carrier** — a separate emergency path (not
+  EZTunnel failover): the Iran entry panel runs a localhost SOCKS5
+  plus an optional fixed TCP forward, traffic goes through your own
+  Google Apps Script deployment to the foreign exit panel, and exits
+  there. TCP only, quota-limited by Google — a backup, not a main
+  tunnel.
 
 IKEv2 and OpenVPN behave like normal panel inbounds: clients are
 managed in the panel (username = client ID, password = client
@@ -90,6 +96,13 @@ SHA256-verified, to `/usr/local/bin/eztunnel`):
 XUI_INSTALL_EZTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
 ```
 
+Panel + GooseRelay (downloads the pinned upstream goose-client and
+goose-server binaries, SHA256-verified, to `/usr/local/bin/`):
+
+```bash
+XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+```
+
 The installer sets up IP forwarding (IKEv2/OpenVPN) and opens the
 ports in UFW when UFW is already active. You still need to open the
 ports in your cloud firewall / security group yourself — note the
@@ -100,10 +113,12 @@ protocol, TCP vs UDP matters:
 | IKEv2 | **UDP** 500 and **UDP** 4500 |
 | OpenVPN | **TCP** 443 (or your chosen port/protocol) |
 | DNS Tunnel | **UDP** 53 and **TCP** 53 (both) |
+| GooseRelay exit | **TCP** 8446 (or your chosen exit port) |
 
 You can also install/repair/check the host side later from the `x-ui`
 menu: item **30** for IKEv2 (strongSwan), item **31** for OpenVPN,
-item **32** for DNS Tunnel, item **33** for EZTunnel.
+item **32** for DNS Tunnel, item **33** for EZTunnel, item **34**
+for GooseRelay.
 
 In Docker, DNS Tunnel needs no extra device or capability: publish
 `53:53/udp` and `53:53/tcp` (commented examples in
@@ -209,6 +224,43 @@ EZTunnel is a separate program by its own authors
 (https://github.com/B3hnamR/EZTunnel), pinned at v0.15.0 and run
 unmodified; see `NOTICE` and `licenses/eztunnel-LICENSE.txt`
 (AGPL-3.0).
+
+**GooseRelay (backup carrier):** install the binaries on both
+servers (menu **34** or `XUI_INSTALL_GOOSE=true`). Then, in order:
+
+1. **Foreign panel** → Tunnels → GooseRelay → Create profile →
+   role **Foreign (exit)**, public IP/host of the foreign server,
+   exit port **8446** (open **TCP 8446** in the foreign firewall /
+   cloud security group), forward target e.g. `127.0.0.1:2087` →
+   Save. The panel shows the generated **Apps Script code**.
+2. **Google**: open script.google.com → New project → delete the
+   default code → paste the panel code → Deploy → New deployment →
+   Web app → Execute as **Me**, Who has access **Anyone** → Deploy →
+   copy the **Deployment ID**. (Editing the code later needs a new
+   deployment and a new ID.) The script never sees plaintext and
+   does not hold the tunnel key.
+3. **Foreign panel**: copy the profile **pairing code** (contains
+   the tunnel secret — private channel only).
+4. **Iran panel** → Tunnels → GooseRelay → Import pairing code →
+   paste → add the Deployment ID with its Google account label
+   (e.g. `acct-a`) → check SOCKS5 port (127.0.0.1 only) and the
+   forward listen port (default **2089** → foreign target) → Save.
+5. **Test** button on the Iran profile runs a real end-to-end check
+   through Apps Script. A client config then uses the Iran
+   domain/IP with port **2089**, SNI/Host unchanged — or point an
+   app at SOCKS5 `127.0.0.1:10808` on the Iran server itself.
+
+Limits: **TCP only** (no UDP, gaming or calls), about **20,000
+Apps Script calls/day per Google account** shared by that account's
+deployments (label deployments by account; 2–3 accounts help, more
+deployments on one account do not), batching latency, and Google
+may suspend the account/deployment under its terms. It is a backup
+path next to EZTunnel, not part of EZTunnel failover.
+
+GooseRelayVPN is a separate program by its own authors
+(https://github.com/Kianmhz/GooseRelayVPN), pinned at v1.7.1 and
+run unmodified; see `NOTICE` and `licenses/goose-LICENSE.txt`
+(MIT).
 
 ---
 

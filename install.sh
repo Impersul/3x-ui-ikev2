@@ -2149,6 +2149,24 @@ setup_dnstunnel() {
     return 0
 }
 
+# GooseRelay is opt-in: XUI_INSTALL_GOOSE=true (or already installed
+# goose binaries) downloads the pinned upstream client+server with
+# SHA256 verification via the x-ui script. Failure only warns.
+setup_goose() {
+    if [[ "${XUI_INSTALL_GOOSE:-}" != "true" ]] && [[ ! -x /usr/local/bin/goose-client ]]; then
+        echo -e "${yellow}GooseRelay not installed. Run 'x-ui' menu 34 or set XUI_INSTALL_GOOSE=true to enable it.${plain}"
+        return 0
+    fi
+    if [[ ! -x /usr/bin/x-ui ]] || ! grep -Fq 'setup_goose_for_lifecycle()' /usr/bin/x-ui; then
+        echo -e "${yellow}This release does not support GooseRelay setup. Skipping.${plain}"
+        return 0
+    fi
+    if ! /usr/bin/x-ui setup-goose "${1:-install}"; then
+        echo -e "${yellow}GooseRelay setup did not finish. Use the GooseRelay menu (x-ui, option 34) to retry.${plain}"
+    fi
+    return 0
+}
+
 # EZTunnel is opt-in: XUI_INSTALL_EZTUNNEL=true (or an already installed
 # /usr/local/bin/eztunnel) downloads the pinned upstream binary with
 # SHA256 verification via the x-ui script. Failure only warns.
@@ -2629,6 +2647,7 @@ install_x-ui() {
     setup_openvpn install
     setup_dnstunnel install
     setup_eztunnel install
+    setup_goose install
 
     # Etckeeper compatibility
     if [ -d "/etc/.git" ]; then
