@@ -261,7 +261,7 @@ func (m *Manager) systemctl(ctx context.Context, args ...string) error {
 }
 
 func (m *Manager) occtl(ctx context.Context, args ...string) (string, error) {
-	full := append([]string{"-s", m.files().Socket, "--no-pager"}, args...)
+	full := append([]string{"-s", m.files().OcctlSocket, "--no-pager"}, args...)
 	out, err := m.runner()(ctx, "occtl", full...)
 	if err != nil && isNotFound(err) {
 		return "", ErrNotInstalled

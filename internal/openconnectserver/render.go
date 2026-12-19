@@ -12,29 +12,31 @@ import (
 // panel runs its own x-ui-ocserv systemd unit with this config, so a
 // distro ocserv.conf / ocserv.service is left untouched.
 type ServerFiles struct {
-	Dir        string
-	Config     string
-	CACert     string
-	ServerCert string
-	ServerKey  string
-	Passwd     string
-	Socket     string
-	PIDFile    string
-	UnitFile   string
+	Dir          string
+	Config       string
+	CACert       string
+	ServerCert   string
+	ServerKey    string
+	Passwd       string
+	OcctlSocket  string
+	WorkerSocket string
+	PIDFile      string
+	UnitFile     string
 }
 
 // FilesIn names every panel-managed file inside dir.
 func FilesIn(dir string) ServerFiles {
 	return ServerFiles{
-		Dir:        dir,
-		Config:     filepath.Join(dir, "x-ui-ocserv.conf"),
-		CACert:     filepath.Join(dir, "x-ui-ocserv-ca.pem"),
-		ServerCert: filepath.Join(dir, "x-ui-ocserv-server.pem"),
-		ServerKey:  filepath.Join(dir, "x-ui-ocserv-server-key.pem"),
-		Passwd:     filepath.Join(dir, "x-ui-ocpasswd"),
-		Socket:     "/run/x-ui-ocserv.socket",
-		PIDFile:    "/run/x-ui-ocserv.pid",
-		UnitFile:   "/etc/systemd/system/x-ui-ocserv.service",
+		Dir:          dir,
+		Config:       filepath.Join(dir, "x-ui-ocserv.conf"),
+		CACert:       filepath.Join(dir, "x-ui-ocserv-ca.pem"),
+		ServerCert:   filepath.Join(dir, "x-ui-ocserv-server.pem"),
+		ServerKey:    filepath.Join(dir, "x-ui-ocserv-server-key.pem"),
+		Passwd:       filepath.Join(dir, "x-ui-ocpasswd"),
+		OcctlSocket:  "/run/x-ui-occtl.socket",
+		WorkerSocket: "/run/x-ui-ocserv-socket",
+		PIDFile:      "/run/x-ui-ocserv.pid",
+		UnitFile:     "/etc/systemd/system/x-ui-ocserv.service",
 	}
 }
 
@@ -69,7 +71,10 @@ func RenderServerConfig(s Settings, port int, files ServerFiles, certFile, keyFi
 	if s.ListenAddress != "" && s.ListenAddress != "0.0.0.0" {
 		fmt.Fprintf(&b, "listen-host = %s\n", s.ListenAddress)
 	}
-	fmt.Fprintf(&b, "occtl-socket-file = %s\n", files.Socket)
+	fmt.Fprintf(&b, "occtl-socket-file = %s\n", files.OcctlSocket)
+	// Required worker-main IPC socket; distinct from occtl socket above.
+	// ocserv appends .PID to this path.
+	fmt.Fprintf(&b, "socket-file = %s\n", files.WorkerSocket)
 	fmt.Fprintf(&b, "pid-file = %s\n", files.PIDFile)
 	b.WriteString("use-occtl = true\n")
 	b.WriteString("isolate-workers = true\n")

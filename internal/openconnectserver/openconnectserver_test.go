@@ -95,7 +95,9 @@ func TestRenderServerConfig(t *testing.T) {
 		"tcp-port = 8447", "udp-port = 8447", "route = default",
 		"ipv4-network = 10.9.0.0", "ipv4-netmask = 255.255.255.0",
 		"max-same-clients = 2", "use-occtl = true",
-		"occtl-socket-file = /run/x-ui-ocserv.socket", "cisco-client-compat = true",
+		"occtl-socket-file = /run/x-ui-occtl.socket",
+		"socket-file = /run/x-ui-ocserv-socket", "pid-file = /run/x-ui-ocserv.pid",
+		"cisco-client-compat = true",
 		"dtls-legacy = true",
 	} {
 		if !strings.Contains(conf, want) {
@@ -118,6 +120,9 @@ func TestRenderServerConfig(t *testing.T) {
 	}
 	if strings.Contains(conf, "route = default") || strings.Contains(conf, "ca-cert") {
 		t.Errorf("split config leaked full-tunnel/ca lines:\n%s", conf)
+	}
+	if files.OcctlSocket == files.WorkerSocket {
+		t.Fatal("occtl and worker IPC sockets must be distinct")
 	}
 	unit := RenderUnit("/usr/sbin/ocserv", files.Config)
 	if !strings.Contains(unit, "ExecStart=/usr/sbin/ocserv -c /etc/ocserv/x-ui-ocserv.conf -f") {
@@ -234,7 +239,7 @@ func TestManagerReconcileAndTraffic(t *testing.T) {
 		t.Fatalf("config still present: %v", err)
 	}
 	joined := strings.Join(fr.calls, "\n")
-	for _, want := range []string{"systemctl restart x-ui-ocserv", "systemctl stop x-ui-ocserv"} {
+	for _, want := range []string{"systemctl restart x-ui-ocserv", "systemctl stop x-ui-ocserv", "occtl -s /run/x-ui-occtl.socket --no-pager --json show users"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing call %q in:\n%s", want, joined)
 		}
