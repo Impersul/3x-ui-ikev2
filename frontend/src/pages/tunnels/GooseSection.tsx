@@ -211,9 +211,7 @@ export default function GooseSection() {
     setPcBusy(true);
     try {
       const deployments =
-        pcProfile.spec.role === 'exit'
-          ? pcDeployments.filter((d) => d.id.trim() !== '')
-          : [];
+        pcProfile.spec.role === 'exit' ? pcDeployments.filter((d) => d.id.trim() !== '') : [];
       const exported = await fetchGoosePCConfig(pcProfile.id, pcSocksPort, deployments);
       setPcConfig(exported.config);
     } catch (err) {
@@ -792,17 +790,13 @@ export default function GooseSection() {
                     <Button
                       danger
                       icon={<DeleteOutlined aria-hidden />}
-                      onClick={() =>
-                        setPcDeployments(pcDeployments.filter((_, j) => j !== i))
-                      }
+                      onClick={() => setPcDeployments(pcDeployments.filter((_, j) => j !== i))}
                     />
                   </Space>
                 ))}
                 <Button
                   icon={<PlusOutlined aria-hidden />}
-                  onClick={() =>
-                    setPcDeployments([...pcDeployments, { id: '', account: '' }])
-                  }
+                  onClick={() => setPcDeployments([...pcDeployments, { id: '', account: '' }])}
                 >
                   {t('pages.goose.addDeployment')}
                 </Button>
