@@ -4,3 +4,5 @@ node_modules
 *.tsbuildinfo
 coverage/
 storybook-static/
+
+.storybook/storybook.lock
