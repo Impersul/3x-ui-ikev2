@@ -72,31 +72,31 @@ Full install (panel + all extras: IKEv2, OpenVPN, OpenConnect,
 DNS Tunnel, EZTunnel, GooseRelay):
 
 ```bash
-XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true XUI_INSTALL_EZTUNNEL=true XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true XUI_INSTALL_EZTUNNEL=true XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel only:
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + strongSwan (IKEv2):
 
 ```bash
-XUI_INSTALL_STRONGSWAN=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_STRONGSWAN=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + OpenVPN:
 
 ```bash
-XUI_INSTALL_OPENVPN=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_OPENVPN=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + OpenConnect (ocserv):
 
 ```bash
-XUI_INSTALL_OPENCONNECT=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_OPENCONNECT=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + DNS Tunnel host check — no package is installed, this only
@@ -104,21 +104,21 @@ checks that UDP+TCP 53 are free, opens them in UFW when UFW is
 active, and prints the DNS records to create:
 
 ```bash
-XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + EZTunnel (downloads the pinned upstream eztunnel binary,
 SHA256-verified, to `/usr/local/bin/eztunnel`):
 
 ```bash
-XUI_INSTALL_EZTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_EZTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + GooseRelay (downloads the pinned upstream goose-client and
 goose-server binaries, SHA256-verified, to `/usr/local/bin/`):
 
 ```bash
-XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 The installer sets up IP forwarding (IKEv2/OpenVPN/OpenConnect) and opens the
