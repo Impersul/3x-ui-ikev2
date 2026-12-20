@@ -215,14 +215,47 @@ func (s *InboundService) Ikev2Status(ctx context.Context) Ikev2Status {
 
 var ErrIkev2ProfileNotFound = errors.New("ikev2 profile not found")
 
-// Ikev2Profile renders the .mobileconfig for one client of an ikev2 inbound.
-func (s *InboundService) Ikev2Profile(inboundId int, email string) ([]byte, int, error) {
+// ikev2DownloadContext is everything a per-client IKEv2 download renders from.
+type ikev2DownloadContext struct {
+	settings    strongswan.Settings
+	cred        strongswan.Client
+	displayName string
+	caPEM       []byte
+}
+
+// ikev2InboundSettings loads one local ikev2 inbound's settings + CA.
+func (s *InboundService) ikev2InboundSettings(inboundId int) (*model.Inbound, strongswan.Settings, []byte, int, error) {
 	inbound, err := s.GetInbound(inboundId)
 	if err != nil || inbound == nil {
-		return nil, http.StatusNotFound, ErrIkev2ProfileNotFound
+		return nil, strongswan.Settings{}, nil, http.StatusNotFound, ErrIkev2ProfileNotFound
 	}
 	if inbound.Protocol != model.IKEv2 || inbound.NodeID != nil {
-		return nil, http.StatusBadRequest, common.NewError("inbound is not a local ikev2 inbound")
+		return nil, strongswan.Settings{}, nil, http.StatusBadRequest,
+			common.NewError("inbound is not a local ikev2 inbound")
+	}
+	var parsed struct {
+		strongswan.Settings
+	}
+	if err := json.Unmarshal([]byte(inbound.Settings), &parsed); err != nil {
+		return nil, strongswan.Settings{}, nil, http.StatusBadRequest,
+			common.NewError("ikev2: invalid settings:", err)
+	}
+	settings := parsed.WithDefaults()
+	if settings.ServerAddress == "" {
+		settings.ServerAddress = strings.TrimSpace(inbound.ShareAddr)
+	}
+	caPEM, err := strongswan.GetManager().CAPEM(settings)
+	if err != nil {
+		return nil, strongswan.Settings{}, nil, http.StatusInternalServerError,
+			fmt.Errorf("ikev2: CA unavailable: %w", err)
+	}
+	return inbound, settings, caPEM, http.StatusOK, nil
+}
+
+func (s *InboundService) ikev2ClientContext(inboundId int, email string) (*ikev2DownloadContext, int, error) {
+	inbound, settings, caPEM, status, err := s.ikev2InboundSettings(inboundId)
+	if err != nil {
+		return nil, status, err
 	}
 	var client *model.Client
 	if clients, err := s.ListClientsForInbound(inboundId); err == nil {
@@ -246,34 +279,73 @@ func (s *InboundService) Ikev2Profile(inboundId int, email string) ([]byte, int,
 	if client == nil {
 		return nil, http.StatusNotFound, ErrIkev2ProfileNotFound
 	}
-	var parsed struct {
-		strongswan.Settings
-	}
-	if err := json.Unmarshal([]byte(inbound.Settings), &parsed); err != nil {
-		return nil, http.StatusBadRequest, common.NewError("ikev2: invalid settings:", err)
-	}
-	settings := parsed.WithDefaults()
-	if settings.ServerAddress == "" {
-		settings.ServerAddress = strings.TrimSpace(inbound.ShareAddr)
-	}
 	cred := strongswan.Client{Username: client.ID, Password: client.Password, Email: client.Email}
 	if err := strongswan.ValidateClient(cred); err != nil {
 		return nil, http.StatusBadRequest, err
-	}
-	mgr := strongswan.GetManager()
-	caPEM, err := mgr.CAPEM(settings)
-	if err != nil {
-		return nil, http.StatusInternalServerError, fmt.Errorf("ikev2: CA unavailable: %w", err)
 	}
 	displayName := inbound.Remark
 	if displayName == "" {
 		displayName = "IKEv2"
 	}
-	profile, err := strongswan.MobileConfig(displayName, settings, cred, caPEM)
+	return &ikev2DownloadContext{
+		settings: settings, cred: cred, displayName: displayName, caPEM: caPEM,
+	}, http.StatusOK, nil
+}
+
+// Ikev2Profile renders the .mobileconfig for one client of an ikev2 inbound.
+func (s *InboundService) Ikev2Profile(inboundId int, email string) ([]byte, int, error) {
+	ctx, status, err := s.ikev2ClientContext(inboundId, email)
+	if err != nil {
+		return nil, status, err
+	}
+	profile, err := strongswan.MobileConfig(ctx.displayName, ctx.settings, ctx.cred, ctx.caPEM)
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
 	return profile, http.StatusOK, nil
+}
+
+// Ikev2AndroidProfile renders the strongSwan Android .sswan profile for one
+// client. It embeds the CA and the cleartext password.
+func (s *InboundService) Ikev2AndroidProfile(inboundId int, email string) ([]byte, int, error) {
+	ctx, status, err := s.ikev2ClientContext(inboundId, email)
+	if err != nil {
+		return nil, status, err
+	}
+	profile, err := strongswan.AndroidProfile(
+		ctx.displayName, fmt.Sprintf("inbound-%d", inboundId), ctx.settings, ctx.cred, ctx.caPEM)
+	if err != nil {
+		return nil, http.StatusBadRequest, err
+	}
+	return profile, http.StatusOK, nil
+}
+
+// Ikev2MikrotikScript renders the RouterOS .rsc client script for one
+// client. It embeds the cleartext password; the CA is a separate download.
+func (s *InboundService) Ikev2MikrotikScript(inboundId int, email string) ([]byte, int, error) {
+	ctx, status, err := s.ikev2ClientContext(inboundId, email)
+	if err != nil {
+		return nil, status, err
+	}
+	script, err := strongswan.MikrotikScript(ctx.displayName, ctx.settings, ctx.cred)
+	if err != nil {
+		return nil, http.StatusBadRequest, err
+	}
+	return script, http.StatusOK, nil
+}
+
+// Ikev2CACert returns the panel CA certificate (PEM) for manual import on
+// Android native VPN, MikroTik, or Windows.
+func (s *InboundService) Ikev2CACert(inboundId int) ([]byte, int, error) {
+	_, _, caPEM, status, err := s.ikev2InboundSettings(inboundId)
+	if err != nil {
+		return nil, status, err
+	}
+	cert, err := strongswan.CACertPEM(caPEM)
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+	return cert, http.StatusOK, nil
 }
 
 // Ikev2Service runs a strongSwan service action, then re-applies the desired

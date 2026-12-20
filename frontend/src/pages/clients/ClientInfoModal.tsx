@@ -285,19 +285,25 @@ export default function ClientInfoModal({
     }
   }
 
-  async function downloadIkev2Profile(inboundId: number) {
+  async function downloadIkev2File(
+    inboundId: number,
+    kind: 'ikev2Profile' | 'ikev2Android' | 'ikev2Mikrotik' | 'ikev2CA',
+    filename: string,
+  ) {
     if (!client?.email || downloadingProfileId !== null) return;
     setDownloadingProfileId(inboundId);
     try {
-      const response = await fetch(
-        withBasePath(
-          `/panel/api/inbounds/ikev2Profile/${inboundId}/${encodeURIComponent(client.email)}`,
-        ),
-        { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } },
-      );
+      const path =
+        kind === 'ikev2CA'
+          ? `/panel/api/inbounds/ikev2CA/${inboundId}`
+          : `/panel/api/inbounds/${kind}/${inboundId}/${encodeURIComponent(client.email)}`;
+      const response = await fetch(withBasePath(path), {
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      });
       if (!response.ok) throw new Error('IKEv2 profile download failed');
       const content = await response.text();
-      FileManager.downloadTextFile(content, `${client.email}.mobileconfig`);
+      FileManager.downloadTextFile(content, filename);
     } catch (_) {
       messageApi.error(t('pages.clients.ikev2ProfileFailed'));
     } finally {
@@ -1072,21 +1078,65 @@ export default function ClientInfoModal({
 
             {ikev2Inbounds.length > 0 && client && (
               <>
-                <Divider>{t('pages.clients.ikev2Profile')}</Divider>
-                <p style={{ marginTop: 0 }}>{t('pages.clients.ikev2ProfileHint')}</p>
+                <Divider>{t('pages.clients.ikev2Downloads')}</Divider>
+                <p style={{ marginTop: 0 }}>{t('pages.clients.ikev2DownloadsHint')}</p>
                 {ikev2Inbounds.map((ib) => (
                   <div key={`ikev2-${ib.id}`} style={{ marginBottom: 8 }}>
-                    <Button
-                      icon={<DownloadOutlined aria-hidden />}
-                      loading={downloadingProfileId === ib.id}
-                      disabled={downloadingProfileId !== null}
-                      onClick={() => void downloadIkev2Profile(ib.id)}
-                    >
-                      {t('pages.clients.ikev2DownloadProfile')}
-                      {ikev2Inbounds.length > 1
-                        ? ` — ${formatInboundLabel(ib.tag, ib.remark)}`
-                        : ''}
-                    </Button>
+                    {ikev2Inbounds.length > 1 && (
+                      <div style={{ marginBottom: 4 }}>{formatInboundLabel(ib.tag, ib.remark)}</div>
+                    )}
+                    <Space wrap>
+                      <Tooltip title={t('pages.clients.ikev2DownloadIOSHint')}>
+                        <Button
+                          icon={<DownloadOutlined aria-hidden />}
+                          loading={downloadingProfileId === ib.id}
+                          disabled={downloadingProfileId !== null}
+                          onClick={() =>
+                            void downloadIkev2File(
+                              ib.id,
+                              'ikev2Profile',
+                              `${client.email}.mobileconfig`,
+                            )
+                          }
+                        >
+                          {t('pages.clients.ikev2DownloadIOS')}
+                        </Button>
+                      </Tooltip>
+                      <Tooltip title={t('pages.clients.ikev2DownloadAndroidHint')}>
+                        <Button
+                          icon={<DownloadOutlined aria-hidden />}
+                          loading={downloadingProfileId === ib.id}
+                          disabled={downloadingProfileId !== null}
+                          onClick={() =>
+                            void downloadIkev2File(ib.id, 'ikev2Android', `${client.email}.sswan`)
+                          }
+                        >
+                          {t('pages.clients.ikev2DownloadAndroid')}
+                        </Button>
+                      </Tooltip>
+                      <Tooltip title={t('pages.clients.ikev2DownloadMikrotikHint')}>
+                        <Button
+                          icon={<DownloadOutlined aria-hidden />}
+                          loading={downloadingProfileId === ib.id}
+                          disabled={downloadingProfileId !== null}
+                          onClick={() =>
+                            void downloadIkev2File(ib.id, 'ikev2Mikrotik', `${client.email}.rsc`)
+                          }
+                        >
+                          {t('pages.clients.ikev2DownloadMikrotik')}
+                        </Button>
+                      </Tooltip>
+                      <Tooltip title={t('pages.clients.ikev2DownloadCAHint')}>
+                        <Button
+                          icon={<DownloadOutlined aria-hidden />}
+                          loading={downloadingProfileId === ib.id}
+                          disabled={downloadingProfileId !== null}
+                          onClick={() => void downloadIkev2File(ib.id, 'ikev2CA', 'ikev2-ca.crt')}
+                        >
+                          {t('pages.clients.ikev2DownloadCA')}
+                        </Button>
+                      </Tooltip>
+                    </Space>
                   </div>
                 ))}
               </>

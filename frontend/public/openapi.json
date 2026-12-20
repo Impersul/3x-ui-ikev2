@@ -9383,6 +9383,129 @@
         }
       }
     },
+    "/panel/api/inbounds/ikev2Android/{id}/{email}": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Download the strongSwan Android VPN Client profile (.sswan, JSON) for one client of an IKEv2 inbound. It embeds the panel CA and the client EAP username/password in cleartext, so treat it like a config link. The profile UUID is deterministic per inbound/client/server, so re-importing replaces the previous copy.",
+        "operationId": "get_panel_api_inbounds_ikev2Android_id_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "IKEv2 inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email on that inbound.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "strongSwan Android profile (.sswan).",
+            "content": {
+              "application/vnd.strongswan.profile": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such IKEv2 inbound or client."
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/ikev2Mikrotik/{id}/{email}": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Download a MikroTik RouterOS client script (.rsc) for one client of an IKEv2 inbound: IPsec profile/proposal/policy group/template, mode-config, peer and EAP-MSCHAPv2 identity. It contains the client password in cleartext. Upload and import the CA certificate (ikev2CA) on the router first, then edit the seeded LAN address-list.",
+        "operationId": "get_panel_api_inbounds_ikev2Mikrotik_id_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "IKEv2 inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email on that inbound.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "RouterOS script (.rsc).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such IKEv2 inbound or client."
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/ikev2CA/{id}": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Download the panel IKEv2 CA certificate as ikev2-ca.crt (PEM) for manual client setup: Android native VPN, MikroTik RouterOS (/certificate/import), or Windows. Contains no password.",
+        "operationId": "get_panel_api_inbounds_ikev2CA_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "IKEv2 inbound ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CA certificate (PEM).",
+            "content": {
+              "application/x-x509-ca-cert": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such IKEv2 inbound."
+          }
+        }
+      }
+    },
     "/panel/api/inbounds/openvpnStatus": {
       "get": {
         "tags": [

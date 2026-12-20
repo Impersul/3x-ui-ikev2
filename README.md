@@ -4,8 +4,11 @@ A personal fork of the 3X-UI panel that adds four inbounds, a
 panel-to-panel tunnel page and a GooseRelay backup carrier the upstream panel does not have:
 
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
-  `.mobileconfig` profile, no app needed) and Android (strongSwan app or
-  native IKEv2/IPSec MSCHAPv2). EAP-MSCHAPv2 username/password clients,
+  `.mobileconfig` profile, no app needed), Android (per-client
+  `.sswan` profile for the strongSwan app, or native IKEv2/IPSec
+  MSCHAPv2 with the downloadable CA certificate), and MikroTik
+  RouterOS (per-client `.rsc` script + CA certificate).
+  EAP-MSCHAPv2 username/password clients,
   auto-generated CA + server certificate, client pool/DNS, crypto
   proposals, DPD/MOBIKE/NAT-T, full or split tunnel.
 - **OpenVPN inbound** — TCP **443** by default (UDP selectable),
@@ -147,10 +150,30 @@ starts it.
 ## Use
 
 **IKEv2:** Panel → Inbounds → Add → protocol `ikev2`, port 4500, set
-the server address to your domain, add a client, then download the
-client's `.mobileconfig` from the client info dialog and install it on
-the iPhone (Settings → VPN). On Android, use the strongSwan VPN Client
-app with IKEv2 EAP username/password and the panel CA certificate.
+the server address to your domain, add a client, then use the
+per-client downloads in the client info dialog. The `.mobileconfig`,
+`.sswan` and `.rsc` files contain that client's password in
+cleartext — treat them like a password and delete them after import.
+
+- **iOS / macOS:** download `.mobileconfig`, install it, then
+  Settings → VPN. No app needed.
+- **Android:** download `.sswan`, open the strongSwan VPN Client app →
+  menu → Import VPN profile, pick the file, connect. Re-downloading
+  and re-importing replaces the same profile. For the native Android
+  VPN instead, download the CA certificate (`.crt`), install it, and
+  add an IKEv2/IPSec MSCHAPv2 VPN with the server domain and the
+  client's username/password.
+- **MikroTik RouterOS (6.45+, 7.x recommended):** download both
+  `ikev2-ca.crt` and the client's `.rsc`. Upload both to the router,
+  import the CA first
+  (`/certificate/import file-name=ikev2-ca.crt passphrase=""`, check
+  the trusted `T` flag), then `/import` the `.rsc`, then edit the
+  seeded LAN address-list (`192.168.88.0/24` placeholder) to your
+  real LAN subnet. Verify with `/ip/ipsec/active-peers/print` and
+  `/ip/ipsec/installed-sa/print`. Re-importing the script replaces
+  its own objects and keeps your LAN list edits. If the tunnel is up
+  but LAN traffic bypasses it, exclude it from fasttrack
+  (`ipsec-policy=out,none` accept rule before fasttrack).
 
 **OpenVPN:** Panel → Inbounds → Add → protocol `openvpn`, port 443
 TCP, set the server address to your domain, add a client, then download

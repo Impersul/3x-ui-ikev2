@@ -491,6 +491,58 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/inbounds/ikev2Android/:id/:email',
+        summary:
+          'Download the strongSwan Android VPN Client profile (.sswan, JSON) for one client of an IKEv2 inbound. It embeds the panel CA and the client EAP username/password in cleartext, so treat it like a config link. The profile UUID is deterministic per inbound/client/server, so re-importing replaces the previous copy.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'IKEv2 inbound ID.' },
+          { name: 'email', in: 'path', type: 'string', desc: 'Client email on that inbound.' },
+        ],
+        responses: {
+          '200': {
+            description: 'strongSwan Android profile (.sswan).',
+            content: {
+              'application/vnd.strongswan.profile': { schema: { type: 'string' } },
+            },
+          },
+          '404': { description: 'No such IKEv2 inbound or client.' },
+        },
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/inbounds/ikev2Mikrotik/:id/:email',
+        summary:
+          'Download a MikroTik RouterOS client script (.rsc) for one client of an IKEv2 inbound: IPsec profile/proposal/policy group/template, mode-config, peer and EAP-MSCHAPv2 identity. It contains the client password in cleartext. Upload and import the CA certificate (ikev2CA) on the router first, then edit the seeded LAN address-list.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'IKEv2 inbound ID.' },
+          { name: 'email', in: 'path', type: 'string', desc: 'Client email on that inbound.' },
+        ],
+        responses: {
+          '200': {
+            description: 'RouterOS script (.rsc).',
+            content: { 'text/plain': { schema: { type: 'string' } } },
+          },
+          '404': { description: 'No such IKEv2 inbound or client.' },
+        },
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/inbounds/ikev2CA/:id',
+        summary:
+          'Download the panel IKEv2 CA certificate as ikev2-ca.crt (PEM) for manual client setup: Android native VPN, MikroTik RouterOS (/certificate/import), or Windows. Contains no password.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'IKEv2 inbound ID.' }],
+        responses: {
+          '200': {
+            description: 'CA certificate (PEM).',
+            content: {
+              'application/x-x509-ca-cert': { schema: { type: 'string' } },
+            },
+          },
+          '404': { description: 'No such IKEv2 inbound.' },
+        },
+      },
+      {
+        method: 'GET',
         path: '/panel/api/inbounds/openvpnStatus',
         summary:
           'OpenVPN daemon status for OpenVPN inbounds: whether OpenVPN is installed, its version, whether the service unit is active, and the current client/session counts. error carries the probe failure when the daemon cannot be queried.',
