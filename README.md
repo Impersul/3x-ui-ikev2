@@ -65,6 +65,13 @@ subscriptions, multi-node, …) works as usual.
 
 ## Install
 
+Full install (panel + all extras: IKEv2, OpenVPN, OpenConnect,
+DNS Tunnel, EZTunnel, GooseRelay):
+
+```bash
+XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true XUI_INSTALL_EZTUNNEL=true XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
+```
+
 Panel only:
 
 ```bash
@@ -95,12 +102,6 @@ active, and prints the DNS records to create:
 
 ```bash
 XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
-```
-
-Panel + all three:
-
-```bash
-XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/iimpersull-582946/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel + EZTunnel (downloads the pinned upstream eztunnel binary,
