@@ -53,6 +53,7 @@ import {
 } from '@/api/queries/useTunnelsQuery';
 import TunnelFormModal, { defaultSpec } from './TunnelFormModal';
 import GooseSection from './GooseSection';
+import ExtTunnelSection from './ExtTunnelSection';
 
 const STATE_COLORS: Record<string, string> = {
   healthy: 'success',
@@ -407,6 +408,8 @@ export default function TunnelsPage() {
                     </Row>
                   )}
                   <GooseSection />
+                  <ExtTunnelSection kind="wattunnel" />
+                  <ExtTunnelSection kind="rakhsh" />
                 </Space>
               )}
             </Spin>

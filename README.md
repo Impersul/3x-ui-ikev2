@@ -1,7 +1,7 @@
 # 3x-ui-ikev2
 
 A personal fork of the 3X-UI panel that adds four inbounds, a
-panel-to-panel tunnel page and a GooseRelay backup carrier the upstream panel does not have:
+panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel and Rakhsh tunnels the upstream panel does not have:
 
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
   `.mobileconfig` profile, no app needed), Android (per-client
@@ -42,6 +42,14 @@ panel-to-panel tunnel page and a GooseRelay backup carrier the upstream panel do
   Google Apps Script deployment to the foreign exit panel, and exits
   there. TCP only, quota-limited by Google — a backup, not a main
   tunnel.
+- **WatTunnel tunnels** — separate sidecar profiles on the Tunnels
+  page, all upstream carriers selectable (ICMP, UDP-DNS, TCP/TLS/
+  WS/WSS/H2/gRPC, GRE/IPIP, shaped carriers, bonding and reverse),
+  pairing-code setup, health/RAM status and speed test. Upstream
+  web panel/auto pairing are not used.
+- **Rakhsh tunnels** — separate sidecar profiles with all 23
+  carriers incl. Shabdiz, lanes/resume, Noise identities and
+  pairing-code setup. Upstream web panel is not installed/exposed.
 
 IKEv2, OpenVPN and OpenConnect behave like normal panel inbounds: clients are
 managed in the panel (username = client ID, password = client
@@ -69,10 +77,10 @@ subscriptions, multi-node, …) works as usual.
 ## Install
 
 Full install (panel + all extras: IKEv2, OpenVPN, OpenConnect,
-DNS Tunnel, EZTunnel, GooseRelay):
+DNS Tunnel, EZTunnel, GooseRelay, WatTunnel, Rakhsh):
 
 ```bash
-XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true XUI_INSTALL_EZTUNNEL=true XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true XUI_INSTALL_EZTUNNEL=true XUI_INSTALL_GOOSE=true XUI_INSTALL_WATTUNNEL=true XUI_INSTALL_RAKHSH=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel only:
@@ -121,6 +129,20 @@ goose-server binaries, SHA256-verified, to `/usr/local/bin/`):
 XUI_INSTALL_GOOSE=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
+Panel + WatTunnel (downloads pinned upstream wattun binary,
+SHA256-verified, to `/usr/local/bin/wattun`; amd64/arm64):
+
+```bash
+XUI_INSTALL_WATTUNNEL=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
+```
+
+Panel + Rakhsh (downloads pinned upstream rakhsh binary,
+SHA256-verified, to `/usr/local/bin/rakhsh`):
+
+```bash
+XUI_INSTALL_RAKHSH=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
+```
+
 The installer sets up IP forwarding (IKEv2/OpenVPN/OpenConnect) and opens the
 ports in UFW when UFW is already active. You still need to open the
 ports in your cloud firewall / security group yourself — note the
@@ -133,11 +155,14 @@ protocol, TCP vs UDP matters:
 | OpenConnect | **TCP** 8447 and **UDP** 8447 (both; or your chosen port) |
 | DNS Tunnel | **UDP** 53 and **TCP** 53 (both) |
 | GooseRelay exit | **TCP** 8446 (or your chosen exit port) |
+| WatTunnel exit | carrier port **18443** TCP or UDP per carrier; ICMP/raw carriers need IP-protocol rules |
+| Rakhsh exit | carrier port **17000** TCP or UDP per carrier; raw/Shabdiz carriers need IP-protocol rules |
 
 You can also install/repair/check the host side later from the `x-ui`
 menu: item **30** for IKEv2 (strongSwan), item **31** for OpenVPN,
 item **32** for DNS Tunnel, item **33** for EZTunnel, item **34**
-for GooseRelay, item **35** for OpenConnect.
+for GooseRelay, item **35** for OpenConnect, item **36** for
+WatTunnel, item **37** for Rakhsh.
 
 In Docker, DNS Tunnel needs no extra device or capability: publish
 `53:53/udp` and `53:53/tcp` (commented examples in
@@ -350,6 +375,56 @@ GooseRelayVPN is a separate program by its own authors
 (https://github.com/Kianmhz/GooseRelayVPN), pinned at v1.7.1 and
 run unmodified; see `NOTICE` and `licenses/goose-LICENSE.txt`
 (MIT).
+
+**WatTunnel:** install binary on both servers (menu **36** or
+`XUI_INSTALL_WATTUNNEL=true`). Foreign panel → Tunnels → WatTunnel →
+Create → role **Exit (foreign)**, peer host = foreign public IP,
+carrier port **18443**, transports e.g. `tcp` (or `tls`/`wss`/`udp`/
+`icmp`/`udp-dns`, multiple = bonding), forward **2097 → 2095** →
+Save → copy **pairing code**. Iran panel → Tunnels → WatTunnel →
+Import pairing code → paste → Save. Client config uses Iran
+address port **2097**, SNI/Host unchanged; it can run beside
+EZTunnel Iran 2095 → foreign 2095 because only listen ports must be
+unique, target 2095 is shared. Open carrier port/protocol in
+foreign firewall/security group exactly as chosen: TCP carriers
+TCP, UDP/KCP-like UDP, ICMP needs ICMP rule, GRE/IPIP/shaped need
+custom IP protocol (47/4/41/50/97/115 etc.), not just a port.
+Raw/shaped carriers need public IPv4 both ends and usually fail
+behind NAT. Shaped carriers and `ptcp`/`spray` are single-carrier
+only. Generated config sets `pairing: false`; upstream Wat web
+panel, manager and auto/Scepter pairing are never enabled. Test
+button on Iran entry runs upstream speedtest through metrics.
+
+WatTunnel is a separate program by its own authors
+(https://github.com/JohnWatsoon/WatTunnel), pinned v4.6.4 and run
+unmodified; see `NOTICE` and `licenses/wattunnel-LICENSE.txt` (MIT).
+
+**Rakhsh:** install binary on both servers (menu **37** or
+`XUI_INSTALL_RAKHSH=true`). Foreign panel → Tunnels → Rakhsh →
+Create → role **Exit (foreign)**, peer host = foreign public IP,
+carrier port **17000**, carrier e.g. `wss` (all 23 selectable:
+tcp/tls/ws/wss/quic/quicv2/kcp, raw faketcp/l2tcp/icmp/spoof, and
+12 Shabdiz carriers), lanes **4**, resume on, forward
+**2098 → 2095** → Save → copy **pairing code**. Iran panel →
+Tunnels → Rakhsh → Import pairing code → paste → Save. Client
+config uses Iran address port **2098**, SNI/Host unchanged, beside
+EZTunnel/WatTunnel. Open carrier TCP/UDP port on listening side;
+raw/Shabdiz carriers need custom IP-protocol security-group rules
+(GRE 47, ESP 50, IPIP 4, 6to4 41, EtherIP 97, L2TP 115, MPLS 137,
+braid SCTP/DCCP/UDP-Lite) and public IPv4 both ends. Shabdiz
+replaces session: exactly one **UDP** forward, no lanes/resume.
+Upstream `rakhsh-control` web panel is not installed; panel talks
+only to local Unix control socket for status/speedtest. Pairing
+code contains token + Noise identity keys — private channel only.
+
+Rakhsh (incl. Shabdiz) is a separate program by its own authors
+(https://github.com/CluvexStudio/rakhsh), pinned v0.2.0 and run
+unmodified; see `NOTICE` and `licenses/rakhsh-LICENSE.txt`
+(AGPL-3.0).
+
+Backup note: panel DB export/import restores WatTunnel/Rakhsh
+profile rows/secrets; also back up `/etc/wattunnel` and
+`/etc/rakhsh` with `/etc/x-ui` for generated configs/keys.
 
 ---
 

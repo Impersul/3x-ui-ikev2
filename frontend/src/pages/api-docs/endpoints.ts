@@ -3363,6 +3363,136 @@ export const sections: readonly Section[] = [
   },
 
   {
+    id: 'wattunnel',
+    title: 'WatTunnel tunnels',
+    description:
+      'WatTunnel v4.6.4 MIT separate unmodified binary, panel-managed YAML/systemd profiles. All carriers selectable incl icmp/udp-dns/tcp/tls/ws/wss/h2/grpc/gre/ipip/shaped/bonding/reverse. Upstream web panel and auto pairing are not used; generated config sets pairing false. Raw/shaped carriers need public IPv4, CAP_NET_RAW and IP-protocol firewall rules.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/wattunnel/list',
+        summary: 'List profiles with live health, RAM/CPU and lanes. Secrets are never returned.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/wattunnel/env',
+        summary:
+          'Whether binary installed, version, pinned version and all selectable transports/carriers.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/wattunnel/add',
+        summary:
+          'Create profile from {spec, secret?}. Empty secret generates keys. Writes config 0600 + systemd unit and starts it. Port conflicts checked vs inbounds/EZTunnel/Goose/other tunnels.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/wattunnel/update/:id',
+        summary:
+          'Update profile; empty secret keeps stored keys. Regenerates config/unit and restarts.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/wattunnel/del/:id',
+        summary: 'Stop and delete profile, unit and config.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/wattunnel/service/:id/:action',
+        summary:
+          'Start, stop or restart profile service. Start rechecks port conflicts and reapplies config.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/wattunnel/logs/:id',
+        summary: 'Recent journal lines, secret-like tokens redacted.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/wattunnel/pairing/:id',
+        summary:
+          'Export xuiwat1- pairing code from exit profile. Contains secret keys; no-store, treat as credential.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/wattunnel/import',
+        summary:
+          'Decode pairing code into entry spec + secret preview, then call add to save. Also accepts upstream join code where supported.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/wattunnel/test/:id',
+        summary: 'Entry speed/health test through tunnel; exit returns status detail.',
+      },
+    ],
+  },
+
+  {
+    id: 'rakhsh',
+    title: 'Rakhsh tunnels',
+    description:
+      'Rakhsh v0.2.0 AGPL-3.0 separate unmodified binary incl Shabdiz, panel-managed TOML/systemd profiles. All 23 carriers selectable, lanes/resume, Noise identities. Upstream web panel is not installed; local control socket only. Shabdiz needs exactly one UDP forward. Raw carriers need public IPv4 and CAP_NET_RAW.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/rakhsh/list',
+        summary: 'List profiles with live health, RAM/CPU and lanes. Secrets are never returned.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/rakhsh/env',
+        summary:
+          'Whether binary installed, version, pinned version and all selectable transports/carriers.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/rakhsh/add',
+        summary:
+          'Create profile from {spec, secret?}. Empty secret generates keys. Writes config 0600 + systemd unit and starts it. Port conflicts checked vs inbounds/EZTunnel/Goose/other tunnels.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/rakhsh/update/:id',
+        summary:
+          'Update profile; empty secret keeps stored keys. Regenerates config/unit and restarts.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/rakhsh/del/:id',
+        summary: 'Stop and delete profile, unit and config.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/rakhsh/service/:id/:action',
+        summary:
+          'Start, stop or restart profile service. Start rechecks port conflicts and reapplies config.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/rakhsh/logs/:id',
+        summary: 'Recent journal lines, secret-like tokens redacted.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/rakhsh/pairing/:id',
+        summary:
+          'Export xuirak1- pairing code from exit profile. Contains secret keys; no-store, treat as credential.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/rakhsh/import',
+        summary:
+          'Decode pairing code into entry spec + secret preview, then call add to save. Also accepts upstream join code where supported.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/rakhsh/test/:id',
+        summary: 'Entry speed/health test through tunnel; exit returns status detail.',
+      },
+    ],
+  },
+
+  {
     id: 'reality-watch',
     title: 'REALITY watch',
     description:

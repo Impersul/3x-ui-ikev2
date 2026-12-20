@@ -77,6 +77,8 @@ ENV XUI_ENABLE_OPENVPN="false"
 ENV XUI_ENABLE_DNSTUNNEL="false"
 ENV XUI_ENABLE_GOOSE="false"
 ENV XUI_ENABLE_OPENCONNECT="false"
+ENV XUI_ENABLE_WATTUNNEL="false"
+ENV XUI_ENABLE_RAKHSH="false"
 ENV XUI_DB_TYPE=""
 ENV XUI_DB_DSN=""
 EXPOSE 2053
@@ -93,6 +95,10 @@ EXPOSE 8446/tcp
 # OpenConnect (ocserv) default port; publish your configured port instead
 # if the inbound uses a custom port. DTLS needs the UDP side too.
 EXPOSE 8447/tcp 8447/udp
+# WatTunnel/Rakhsh profiles are systemd services and do not run in
+# Docker; use x-ui menus 36/37 on a normal host. Default carrier
+# ports 18443 / 17000 would need publishing per profile.
+EXPOSE 18443/tcp 18443/udp 17000/tcp 17000/udp
 VOLUME [ "/etc/x-ui" ]
 CMD [ "./x-ui" ]
 ENTRYPOINT [ "/app/DockerEntrypoint.sh" ]

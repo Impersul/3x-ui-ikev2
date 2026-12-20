@@ -32,3 +32,22 @@ GooseRelay backup carrier:
   installer); no GooseRelay code is copied into the panel. The panel
   generates the upstream JSON configs and a compatible Google Apps
   Script forwarder for the user to deploy under their own account.
+
+WatTunnel tunnels:
+
+- WatTunnel v4.6.4 (MIT), https://github.com/JohnWatsoon/WatTunnel
+  — see licenses/wattunnel-LICENSE.txt. Run unmodified as a separate
+  binary (/usr/local/bin/wattun, downloaded from the upstream release
+  with SHA256 verification by the installer); no WatTunnel code is
+  copied into the panel. Upstream installer/web panel are not used.
+
+Rakhsh tunnels:
+
+- Rakhsh v0.2.0 (AGPL-3.0-only, includes Shabdiz),
+  https://github.com/CluvexStudio/rakhsh
+  — see licenses/rakhsh-LICENSE.txt. Run unmodified as a separate
+  binary (/usr/local/bin/rakhsh, downloaded from the upstream release
+  with SHA256 verification by the installer); no Rakhsh/Shabdiz code
+  is copied into the panel. Source for the exact binary is the
+  upstream repository at the v0.2.0 tag. Upstream installer and
+  rakhsh-control web panel are not used.

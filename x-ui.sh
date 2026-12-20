@@ -2837,6 +2837,137 @@ goose_menu() {
     esac
 }
 
+# --- WatTunnel + Rakhsh host setup -----------------------------------
+# Separate unmodified upstream binaries the panel drives per profile
+# (config /etc/wattunnel|rakhsh/profiles, units x-ui-wattunnel-NAME /
+# x-ui-rakhsh-NAME). Upstream installers and web panels are NOT used.
+# Pinned releases with SHA256 verification.
+WATTUNNEL_VERSION="4.6.4"
+WATTUNNEL_SHA256_AMD64="37805172a005a34fab5ab35d41d1807bf458499482d5d70d4ddc912c99fb5513"
+WATTUNNEL_SHA256_ARM64="25d2fdd7d6d0a7ea23ec94f133538696756e5a280ade443e1c9ac7377f2355a9"
+RAKHSH_VERSION="0.2.0"
+RAKHSH_SHA256_AMD64="87b8ae0b27222d950fd2b9f38abf62d53b7d2d539a3d58fbc856e9ca8e5308e0"
+RAKHSH_SHA256_ARM64="c03bbe697f4c556fea5dcf79f8a6d7e56208bbf1a6dcc97eba2548376422fe9e"
+RAKHSH_SHA256_ARMHF="e4015b40f2fb51479c3ad462e817f80eadb7e699dd3b29edd133e92ae9cb4a40"
+RAKHSH_SHA256_I686="8aed5fbae759bfe92f49d4ae5be4f29551a8d29f481c0df310da8117ecf62a84"
+RAKHSH_SHA256_RISCV64="147f0afb2646ff8b9ce6c8978935b46c8b06418e4aae1f50d4b3d6c2f739c3d9"
+
+setup_exttunnel_for_lifecycle() {
+    local kind="$1" asset sha url dest confdir label version tmpdir
+    case "${kind}" in
+        wattunnel)
+            label="WatTunnel"; version="${WATTUNNEL_VERSION}"
+            dest="/usr/local/bin/wattun"; confdir="/etc/wattunnel/profiles"
+            case "$(uname -m)" in
+                x86_64 | amd64) asset="wattun-linux-amd64"; sha="${WATTUNNEL_SHA256_AMD64}" ;;
+                aarch64 | arm64) asset="wattun-linux-arm64"; sha="${WATTUNNEL_SHA256_ARM64}" ;;
+                *) echo -e "${red}WatTunnel has no panel build for $(uname -m); only x86_64 and aarch64 are supported.${plain}"; return 1 ;;
+            esac
+            url="https://github.com/JohnWatsoon/WatTunnel/releases/download/v${version}/${asset}"
+            ;;
+        rakhsh)
+            label="Rakhsh"; version="${RAKHSH_VERSION}"
+            dest="/usr/local/bin/rakhsh"; confdir="/etc/rakhsh/profiles"
+            case "$(uname -m)" in
+                x86_64 | amd64) asset="rakhsh-x86_64-unknown-linux-musl"; sha="${RAKHSH_SHA256_AMD64}" ;;
+                aarch64 | arm64) asset="rakhsh-aarch64-unknown-linux-musl"; sha="${RAKHSH_SHA256_ARM64}" ;;
+                armv7*) asset="rakhsh-armv7-unknown-linux-musleabihf"; sha="${RAKHSH_SHA256_ARMHF}" ;;
+                i686 | i386) asset="rakhsh-i686-unknown-linux-musl"; sha="${RAKHSH_SHA256_I686}" ;;
+                riscv64) asset="rakhsh-riscv64gc-unknown-linux-musl"; sha="${RAKHSH_SHA256_RISCV64}" ;;
+                *) echo -e "${red}Rakhsh has no panel build for $(uname -m).${plain}"; return 1 ;;
+            esac
+            url="https://github.com/CluvexStudio/rakhsh/releases/download/v${version}/${asset}"
+            ;;
+        *) echo -e "${red}Unknown ext tunnel kind ${kind}.${plain}"; return 1 ;;
+    esac
+    tmpdir=$(mktemp -d) || return 1
+    echo -e "Downloading ${label} v${version} (${asset})..."
+    if ! curl -fsSL -o "${tmpdir}/${asset}" "${url}"; then
+        echo -e "${red}Download failed. Check network access to github.com.${plain}"
+        rm -rf "${tmpdir}"; return 1
+    fi
+    if ! echo "${sha}  ${tmpdir}/${asset}" | sha256sum -c - > /dev/null 2>&1; then
+        echo -e "${red}SHA256 verification failed for ${asset}; refusing to install.${plain}"
+        rm -rf "${tmpdir}"; return 1
+    fi
+    command install -m 0755 "${tmpdir}/${asset}" "${dest}"
+    rm -rf "${tmpdir}"
+    mkdir -p "${confdir}"
+    chmod 700 "$(dirname "${confdir}")" "${confdir}"
+    echo -e "${green}${label} v${version} installed to ${dest}.${plain}"
+    echo -e "Create profiles in the panel: Tunnels page, ${label} section. Open carrier + forward ports in firewall / cloud security group exactly as panel shows (TCP/UDP/ICMP per carrier)."
+    return 0
+}
+
+exttunnel_status() {
+    local kind="$1" label dest unitpat
+    if [[ "${kind}" == "wattunnel" ]]; then
+        label="WatTunnel"; dest="/usr/local/bin/wattun"; unitpat='x-ui-wattunnel-*.service'
+    else
+        label="Rakhsh"; dest="/usr/local/bin/rakhsh"; unitpat='x-ui-rakhsh-*.service'
+    fi
+    if [[ -x "${dest}" ]]; then
+        echo -e "${label}: ${green}installed${plain} (${dest})"
+    else
+        echo -e "${label}: ${yellow}not installed${plain}"
+    fi
+    if command -v systemctl > /dev/null 2>&1; then
+        systemctl list-units "${unitpat}" --no-pager 2>/dev/null | grep -E 'x-ui-.*\.service' || echo -e "No ${label} profile services yet."
+    fi
+}
+
+remove_exttunnel_host_config() {
+    local kind="$1" dest unitpat unit
+    if [[ "${kind}" == "wattunnel" ]]; then
+        dest="/usr/local/bin/wattun"; unitpat='x-ui-wattunnel-*.service'
+    else
+        dest="/usr/local/bin/rakhsh"; unitpat='x-ui-rakhsh-*.service'
+    fi
+    if command -v systemctl > /dev/null 2>&1; then
+        for unit in $(systemctl list-unit-files "${unitpat}" --no-legend 2>/dev/null | awk '{print $1}'); do
+            systemctl disable --now "${unit}" > /dev/null 2>&1
+            rm -f "/etc/systemd/system/${unit}"
+        done
+        systemctl daemon-reload > /dev/null 2>&1
+    fi
+    rm -f "${dest}"
+    echo -e "${green}${kind} binary and profile services removed. Configs kept; delete profiles in panel to remove rows.${plain}"
+}
+
+wattunnel_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Update WatTunnel Binary (pinned v${WATTUNNEL_VERSION}, SHA256 verified)"
+    echo -e "${green}\t2.${plain} Status"
+    echo -e "${green}\t3.${plain} Remove WatTunnel Binary + Profile Services (keeps configs)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0) show_menu ;;
+        1) setup_exttunnel_for_lifecycle wattunnel; wattunnel_menu ;;
+        2) exttunnel_status wattunnel; wattunnel_menu ;;
+        3) confirm "Remove WatTunnel binary and stop all profile services?" "n"
+           if [[ $? == 0 ]]; then remove_exttunnel_host_config wattunnel; fi
+           wattunnel_menu ;;
+        *) echo -e "${red}Invalid option. Please select a valid number.${plain}\n"; wattunnel_menu ;;
+    esac
+}
+
+rakhsh_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Update Rakhsh Binary (pinned v${RAKHSH_VERSION}, SHA256 verified)"
+    echo -e "${green}\t2.${plain} Status"
+    echo -e "${green}\t3.${plain} Remove Rakhsh Binary + Profile Services (keeps configs)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0) show_menu ;;
+        1) setup_exttunnel_for_lifecycle rakhsh; rakhsh_menu ;;
+        2) exttunnel_status rakhsh; rakhsh_menu ;;
+        3) confirm "Remove Rakhsh binary and stop all profile services?" "n"
+           if [[ $? == 0 ]]; then remove_exttunnel_host_config rakhsh; fi
+           rakhsh_menu ;;
+        *) echo -e "${red}Invalid option. Please select a valid number.${plain}\n"; rakhsh_menu ;;
+    esac
+}
+
 firewall_menu() {
     echo -e "${green}\t1.${plain} ${green}Install${plain} Firewall"
     echo -e "${green}\t2.${plain} Port List [numbered]"
@@ -5500,6 +5631,8 @@ show_usage() {
 │  ${blue}x-ui setup-eztunnel${plain}        - Setup EZTunnel host              │
 │  ${blue}x-ui setup-goose${plain}           - Setup GooseRelay host            │
 │  ${blue}x-ui setup-openconnect${plain}     - Setup OpenConnect host           │
+│  ${blue}x-ui setup-wattunnel${plain}       - Setup WatTunnel host             │
+│  ${blue}x-ui setup-rakhsh${plain}          - Setup Rakhsh host                │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
@@ -5557,10 +5690,12 @@ show_menu() {
 │  ${green}33.${plain} EZTunnel                                 │
 │  ${green}34.${plain} GooseRelay (backup carrier)              │
 │  ${green}35.${plain} OpenConnect (ocserv)                     │
+│  ${green}36.${plain} WatTunnel                                │
+│  ${green}37.${plain} Rakhsh                                   │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-35]: " num
+    echo && read -rp "Please enter your selection [0-37]: " num
 
     case "${num}" in
         0)
@@ -5671,8 +5806,14 @@ show_menu() {
         35)
             openconnect_menu
             ;;
+        36)
+            wattunnel_menu
+            ;;
+        37)
+            rakhsh_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-35]"
+            LOGE "Please enter the correct number [0-37]"
             ;;
     esac
 }
@@ -5729,6 +5870,12 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-openconnect")
             setup_openconnect_for_lifecycle "${2:-update}"
+            ;;
+        "setup-wattunnel")
+            setup_exttunnel_for_lifecycle wattunnel
+            ;;
+        "setup-rakhsh")
+            setup_exttunnel_for_lifecycle rakhsh
             ;;
         "update")
             check_install 0 && update 0

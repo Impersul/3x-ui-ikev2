@@ -7904,6 +7904,14 @@
       "description": "GooseRelayVPN backup carrier: entry profile (Iran) runs goose-client with localhost SOCKS5 plus an optional fixed TCP forward, traffic goes through the user Google Apps Script deployment to the exit profile (foreign) goose-server. Separate unmodified MIT binaries, pinned. TCP only, about 20k Apps Script calls/day per Google account. Pairing codes, keys and deployment IDs are secrets."
     },
     {
+      "name": "WatTunnel tunnels",
+      "description": "WatTunnel v4.6.4 MIT separate unmodified binary, panel-managed YAML/systemd profiles. All carriers selectable incl icmp/udp-dns/tcp/tls/ws/wss/h2/grpc/gre/ipip/shaped/bonding/reverse. Upstream web panel and auto pairing are not used; generated config sets pairing false. Raw/shaped carriers need public IPv4, CAP_NET_RAW and IP-protocol firewall rules."
+    },
+    {
+      "name": "Rakhsh tunnels",
+      "description": "Rakhsh v0.2.0 AGPL-3.0 separate unmodified binary incl Shabdiz, panel-managed TOML/systemd profiles. All 23 carriers selectable, lanes/resume, Noise identities. Upstream web panel is not installed; local control socket only. Shabdiz needs exactly one UDP forward. Raw carriers need public IPv4 and CAP_NET_RAW."
+    },
+    {
       "name": "REALITY watch",
       "description": "Spare targets per REALITY inbound. Every 10 minutes the panel checks each watched target from this server; after 3 failed checks in a row, an inbound with auto switch on moves to the first spare that passes the same check and a real REALITY connection through a throwaway Xray server and client. Inbounds on nodes, and targets on this machine or the LAN (a bare port, a unix socket, a private address), are not checked."
     },
@@ -21448,6 +21456,756 @@
             "description": "Profile ID.",
             "schema": {
               "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/list": {
+      "get": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "List profiles with live health, RAM/CPU and lanes. Secrets are never returned.",
+        "operationId": "get_panel_api_wattunnel_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/env": {
+      "get": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Whether binary installed, version, pinned version and all selectable transports/carriers.",
+        "operationId": "get_panel_api_wattunnel_env",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/add": {
+      "post": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Create profile from {spec, secret?}. Empty secret generates keys. Writes config 0600 + systemd unit and starts it. Port conflicts checked vs inbounds/EZTunnel/Goose/other tunnels.",
+        "operationId": "post_panel_api_wattunnel_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/update/{id}": {
+      "post": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Update profile; empty secret keeps stored keys. Regenerates config/unit and restarts.",
+        "operationId": "post_panel_api_wattunnel_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/del/{id}": {
+      "post": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Stop and delete profile, unit and config.",
+        "operationId": "post_panel_api_wattunnel_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/service/{id}/{action}": {
+      "post": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Start, stop or restart profile service. Start rechecks port conflicts and reapplies config.",
+        "operationId": "post_panel_api_wattunnel_service_id_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/logs/{id}": {
+      "get": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Recent journal lines, secret-like tokens redacted.",
+        "operationId": "get_panel_api_wattunnel_logs_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/pairing/{id}": {
+      "get": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Export xuiwat1- pairing code from exit profile. Contains secret keys; no-store, treat as credential.",
+        "operationId": "get_panel_api_wattunnel_pairing_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/import": {
+      "post": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Decode pairing code into entry spec + secret preview, then call add to save. Also accepts upstream join code where supported.",
+        "operationId": "post_panel_api_wattunnel_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/wattunnel/test/{id}": {
+      "post": {
+        "tags": [
+          "WatTunnel tunnels"
+        ],
+        "summary": "Entry speed/health test through tunnel; exit returns status detail.",
+        "operationId": "post_panel_api_wattunnel_test_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/list": {
+      "get": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "List profiles with live health, RAM/CPU and lanes. Secrets are never returned.",
+        "operationId": "get_panel_api_rakhsh_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/env": {
+      "get": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Whether binary installed, version, pinned version and all selectable transports/carriers.",
+        "operationId": "get_panel_api_rakhsh_env",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/add": {
+      "post": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Create profile from {spec, secret?}. Empty secret generates keys. Writes config 0600 + systemd unit and starts it. Port conflicts checked vs inbounds/EZTunnel/Goose/other tunnels.",
+        "operationId": "post_panel_api_rakhsh_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/update/{id}": {
+      "post": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Update profile; empty secret keeps stored keys. Regenerates config/unit and restarts.",
+        "operationId": "post_panel_api_rakhsh_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/del/{id}": {
+      "post": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Stop and delete profile, unit and config.",
+        "operationId": "post_panel_api_rakhsh_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/service/{id}/{action}": {
+      "post": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Start, stop or restart profile service. Start rechecks port conflicts and reapplies config.",
+        "operationId": "post_panel_api_rakhsh_service_id_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/logs/{id}": {
+      "get": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Recent journal lines, secret-like tokens redacted.",
+        "operationId": "get_panel_api_rakhsh_logs_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/pairing/{id}": {
+      "get": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Export xuirak1- pairing code from exit profile. Contains secret keys; no-store, treat as credential.",
+        "operationId": "get_panel_api_rakhsh_pairing_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/import": {
+      "post": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Decode pairing code into entry spec + secret preview, then call add to save. Also accepts upstream join code where supported.",
+        "operationId": "post_panel_api_rakhsh_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/rakhsh/test/{id}": {
+      "post": {
+        "tags": [
+          "Rakhsh tunnels"
+        ],
+        "summary": "Entry speed/health test through tunnel; exit returns status detail.",
+        "operationId": "post_panel_api_rakhsh_test_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
             }
           }
         ],
