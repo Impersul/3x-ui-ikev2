@@ -3025,6 +3025,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "This host cannot run kernel mode yet",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "The panel is not running as root, so it cannot create a network interface",
           "tools": "A required command is missing; install amneziawg-tools and iproute2",

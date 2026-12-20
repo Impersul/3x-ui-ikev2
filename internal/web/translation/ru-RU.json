@@ -2786,6 +2786,7 @@
         "listenPortHint": "Фиксированный локальный UDP-порт источника. Оставьте 0, чтобы он выбирался автоматически.",
         "outboundObfuscationHint": "Должны точно совпадать с параметрами на стороне сервера.",
         "kernelUnavailable": "Этот сервер пока не может работать в режиме ядра",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "Панель запущена не от root, поэтому не может создать сетевой интерфейс",
           "tools": "Не найдена нужная команда; установите amneziawg-tools и iproute2",

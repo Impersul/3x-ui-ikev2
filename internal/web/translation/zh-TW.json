@@ -2786,6 +2786,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "此主機暫時無法執行核心模式",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "面板未以 root 身分執行，無法建立網路介面",
           "tools": "缺少必要的指令；請安裝 amneziawg-tools 與 iproute2",

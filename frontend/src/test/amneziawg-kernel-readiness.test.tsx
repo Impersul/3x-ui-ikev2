@@ -47,6 +47,16 @@ describe('AmneziaWG kernel readiness in the inbound form', () => {
     await waitFor(() => expect(getByRole('alert')).toBeTruthy());
     expect(container.querySelector('.ant-alert-info')).toBeTruthy();
     expect(container.querySelector('.ant-alert-warning')).toBeNull();
+    const alertText = getByRole('alert').textContent ?? '';
+    expect(alertText).toContain('sudo x-ui install-awg-kernel');
+    expect(alertText).toContain('Then verify the module and tools:');
+    expect(alertText).toContain('modinfo amneziawg');
+    expect(alertText).toContain("lsmod | grep '^amneziawg '");
+    expect(alertText).toContain('awg --version');
+    // Verify commands sit below the install command.
+    expect(alertText.indexOf('modinfo amneziawg')).toBeGreaterThan(
+      alertText.indexOf('sudo x-ui install-awg-kernel'),
+    );
   });
 
   it('shows a warning when an enabled local kernel inbound is unavailable', async () => {

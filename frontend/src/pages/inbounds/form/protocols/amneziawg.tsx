@@ -7,6 +7,10 @@ import { ReloadOutlined } from '@ant-design/icons';
 import { FormField } from '@/components/form/rhf';
 import { useAmneziawgKernelReadiness } from '@/api/queries/useAmneziawgKernelReadiness';
 
+// Host checks shown under the kernel install command: module built for the
+// running kernel, module loaded, tools present.
+const KERNEL_VERIFY_COMMANDS = ['modinfo amneziawg', "lsmod | grep '^amneziawg '", 'awg --version'];
+
 interface AmneziawgFieldsProps {
   awgPubKey: string;
   regenInboundAwg: () => void;
@@ -260,13 +264,25 @@ export default function AmneziawgFields({
                 ))}
               </ul>
               {readiness?.installCommand ? (
-                <Typography.Paragraph
-                  copyable={{ text: readiness.installCommand }}
-                  code
-                  style={{ marginBottom: 0 }}
-                >
-                  {readiness.installCommand}
-                </Typography.Paragraph>
+                <>
+                  <Typography.Paragraph
+                    copyable={{ text: readiness.installCommand }}
+                    code
+                    style={{ marginBottom: 8 }}
+                  >
+                    {readiness.installCommand}
+                  </Typography.Paragraph>
+                  <Typography.Text type="secondary">
+                    {t('pages.xray.amneziawg.kernelVerifyCommands')}
+                  </Typography.Text>
+                  <Typography.Paragraph
+                    copyable={{ text: KERNEL_VERIFY_COMMANDS.join('\n') }}
+                    code
+                    style={{ marginBottom: 0, whiteSpace: 'pre-line' }}
+                  >
+                    {KERNEL_VERIFY_COMMANDS.join('\n')}
+                  </Typography.Paragraph>
+                </>
               ) : null}
             </>
           }

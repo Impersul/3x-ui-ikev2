@@ -2786,6 +2786,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "Bu sunucu henüz çekirdek modunu çalıştıramıyor",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "Panel root olarak çalışmıyor, bu yüzden ağ arayüzü oluşturamıyor",
           "tools": "Gerekli bir komut eksik; amneziawg-tools ve iproute2'yi kurun",

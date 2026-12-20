@@ -2786,6 +2786,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "このホストではまだカーネルモードを実行できません",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "パネルが root で実行されていないため、ネットワークインターフェースを作成できません",
           "tools": "必要なコマンドがありません。amneziawg-tools と iproute2 をインストールしてください",

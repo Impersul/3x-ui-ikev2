@@ -2786,6 +2786,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "Host ini belum bisa menjalankan mode kernel",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "Panel tidak berjalan sebagai root, sehingga tidak bisa membuat antarmuka jaringan",
           "tools": "Perintah yang diperlukan tidak ada; pasang amneziawg-tools dan iproute2",

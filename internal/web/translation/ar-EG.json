@@ -2786,6 +2786,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "هذا الخادم لا يمكنه تشغيل وضع النواة بعد",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "اللوحة لا تعمل بصلاحيات root، لذا لا يمكنها إنشاء واجهة شبكة",
           "tools": "أمر مطلوب غير موجود؛ ثبّت amneziawg-tools و iproute2",

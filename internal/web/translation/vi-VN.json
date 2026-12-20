@@ -2786,6 +2786,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "Máy chủ này chưa thể chạy chế độ kernel",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "Bảng điều khiển không chạy với quyền root nên không thể tạo giao diện mạng",
           "tools": "Thiếu một lệnh cần thiết; hãy cài amneziawg-tools và iproute2",

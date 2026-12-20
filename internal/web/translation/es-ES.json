@@ -2786,6 +2786,7 @@
         "listenPortHint": "Fixed local UDP source port. Leave 0 to pick one automatically.",
         "outboundObfuscationHint": "Must exactly match the server side parameters.",
         "kernelUnavailable": "Este host aún no puede ejecutar el modo kernel",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "El panel no se ejecuta como root, así que no puede crear una interfaz de red",
           "tools": "Falta un comando necesario; instala amneziawg-tools e iproute2",

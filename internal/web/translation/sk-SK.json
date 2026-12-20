@@ -3025,6 +3025,7 @@
         "listenPortHint": "Pevný miestny zdrojový port UDP. Hodnota 0 vyberie port automaticky.",
         "outboundObfuscationHint": "Musia sa presne zhodovať s parametrami servera.",
         "kernelUnavailable": "Tento server zatiaľ nemôže spustiť režim jadra",
+        "kernelVerifyCommands": "Then verify the module and tools:",
         "kernelBlocker": {
           "root": "Panel nebeží ako root, preto nemôže vytvoriť sieťové rozhranie",
           "tools": "Chýba potrebný príkaz; nainštalujte amneziawg-tools a iproute2",
