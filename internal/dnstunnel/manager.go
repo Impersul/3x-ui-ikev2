@@ -33,7 +33,17 @@ type Status struct {
 	Installed     bool   `json:"installed"` // always true: in-process libraries
 	Version       string `json:"version"`   // Soar library version
 	Running       bool   `json:"running"`
-	ListenAddress string `json:"listenAddress"`
+	ListenAddress string `json:"listenAddress"` // effective bind address (host:port)
+	// AutoBind reports ListenAddress was auto-detected as the
+	// primary IPv4 (empty/0.0.0.0 Address on port 53).
+	AutoBind bool `json:"autoBind"`
+	// AutoBindKind is "private" for a private IPv4 behind cloud
+	// NAT or "primary" for the public IPv4 of a public-only host;
+	// empty when AutoBind is false.
+	AutoBindKind string `json:"autoBindKind,omitempty"`
+	// BindWarning explains a wildcard fallback when auto-detection
+	// found no usable IPv4.
+	BindWarning   string `json:"bindWarning,omitempty"`
 	BaseZone      string `json:"baseZone"`
 	ActiveClients int    `json:"activeClients"`
 	// Engines reports which engines the desired inbound enables.
@@ -53,13 +63,17 @@ type Manager struct {
 	DataDir string // panel-private dir holding master.key
 	// MasterSecret overrides the on-disk secret in tests.
 	MasterSecret []byte
+	// bindDetector overrides IPv4 auto-detection in tests;
+	// nil uses the system detector.
+	bindDetector *bindDetector
 
-	mu         sync.Mutex
-	desired    *Instance
-	appliedFP  string
-	listenerFP string
-	manualStop bool
-	lastErr    error
+	mu              sync.Mutex
+	desired         *Instance
+	appliedFP       string
+	listenerFP      string
+	manualStop      bool
+	lastErr         error
+	lastBindWarning string
 
 	udp    net.PacketConn
 	tcp    net.Listener
@@ -97,6 +111,13 @@ type clientRuntime struct {
 	alive    atomic.Bool
 	queued   atomic.Int64
 	fp       string
+}
+
+func (m *Manager) detector() bindDetector {
+	if m.bindDetector != nil {
+		return *m.bindDetector
+	}
+	return defaultBindDetector()
 }
 
 func (m *Manager) masterSecret() ([]byte, error) {
@@ -159,10 +180,26 @@ func (m *Manager) reconcileLocked(_ context.Context, desired *Instance, force bo
 		m.appliedFP = ""
 		m.manualStop = false
 		m.lastErr = nil
+		m.lastBindWarning = ""
 		return nil
 	}
 	settings := desired.Settings.WithDefaults()
 	desired.Settings = settings
+	// Resolve the effective bind address on every reconcile so an
+	// empty Address heals after update/restart and a changed
+	// primary IPv4 (DHCP, server move) restarts the listener via
+	// the fingerprint instead of serving a stale address.
+	resolved := *desired
+	resolution := m.detector().resolve(resolved.Listen, resolved.Port)
+	resolved.EffectiveListen = resolution.Address
+	resolved.AutoBind = resolution.Auto
+	resolved.AutoBindKind = resolution.Kind
+	resolved.BindWarning = resolution.Warning
+	desired = &resolved
+	if resolution.Warning != "" && resolution.Warning != m.lastBindWarning {
+		logger.Warning("dnstunnel:", resolution.Warning)
+	}
+	m.lastBindWarning = resolution.Warning
 	if err := settings.Validate(); err != nil {
 		m.lastErr = err
 		return err
@@ -436,7 +473,7 @@ func (rt *clientRuntime) sessionCount() int {
 }
 
 func (m *Manager) startListenerLocked(desired *Instance) error {
-	addr := net.JoinHostPort(desired.Listen, strconv.Itoa(desired.Port))
+	addr := net.JoinHostPort(desired.effectiveListen(), strconv.Itoa(desired.Port))
 	lc := net.ListenConfig{}
 	udp, err := lc.ListenPacket(context.Background(), "udp", addr)
 	if err != nil {
@@ -584,11 +621,14 @@ func (m *Manager) Status() Status {
 			EngineCotten:    eng.Enabled(EngineCotten),
 			EngineMasterDNS: eng.Enabled(EngineMasterDNS),
 		}
-		listen := m.desired.Listen
+		listen := m.desired.effectiveListen()
 		if listen == "" {
 			listen = "0.0.0.0"
 		}
 		st.ListenAddress = net.JoinHostPort(listen, strconv.Itoa(m.desired.Port))
+		st.AutoBind = m.desired.AutoBind
+		st.AutoBindKind = string(m.desired.AutoBindKind)
+		st.BindWarning = m.desired.BindWarning
 	}
 	if m.lastErr != nil {
 		st.Error = m.lastErr.Error()

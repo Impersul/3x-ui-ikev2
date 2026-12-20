@@ -33,9 +33,17 @@ type Instance struct {
 	InboundID int
 	Tag       string
 	Port      int
-	Listen    string // inbound listen address; "" = all interfaces
-	Settings  Settings
-	Clients   []Client
+	Listen    string // configured inbound Address; "" or 0.0.0.0 on port 53 auto-binds the primary IPv4
+	// EffectiveListen/AutoBind/AutoBindKind/BindWarning are filled by the manager
+	// at reconcile time (see ResolveListenAddress); they are runtime
+	// state, never persisted, so an existing inbound with an empty
+	// Address heals on restart with no DB migration.
+	EffectiveListen string
+	AutoBind        bool
+	AutoBindKind    BindKind
+	BindWarning     string
+	Settings        Settings
+	Clients         []Client
 	// Authorize is the service layer's live quota/active check. The
 	// runtime-only path (InstanceFromInbound) leaves it nil and the
 	// meter falls back to the client snapshots until the job's
@@ -174,12 +182,13 @@ func (inst Instance) fingerprint() string {
 	}
 	sort.Slice(clients, func(i, j int) bool { return clients[i].ID < clients[j].ID })
 	raw, _ := json.Marshal(struct {
-		InboundID int
-		Port      int
-		Listen    string
-		Settings  Settings
-		Clients   []Client
-	}{inst.InboundID, inst.Port, inst.Listen, inst.Settings.WithDefaults(), clients})
+		InboundID       int
+		Port            int
+		Listen          string
+		EffectiveListen string
+		Settings        Settings
+		Clients         []Client
+	}{inst.InboundID, inst.Port, inst.Listen, inst.effectiveListen(), inst.Settings.WithDefaults(), clients})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
@@ -189,7 +198,16 @@ func (inst Instance) fingerprint() string {
 // sessions) survive the reconcile.
 func (inst Instance) listenerKey() string {
 	s := inst.Settings.WithDefaults()
-	return inst.Listen + "|" + itoa(inst.Port) + "|" + s.BaseZone + "|" + s.NameserverHost
+	return inst.effectiveListen() + "|" + itoa(inst.Port) + "|" + s.BaseZone + "|" + s.NameserverHost
+}
+
+// effectiveListen is the address the socket binds: the manager's
+// resolved address when present, else the configured Address.
+func (inst Instance) effectiveListen() string {
+	if inst.EffectiveListen != "" {
+		return inst.EffectiveListen
+	}
+	return inst.Listen
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }

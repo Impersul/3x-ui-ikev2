@@ -14,6 +14,9 @@ interface DnstunnelStatus {
   version?: string;
   running?: boolean;
   listenAddress?: string;
+  autoBind?: boolean;
+  autoBindKind?: 'private' | 'primary';
+  bindWarning?: string;
   baseZone?: string;
   activeClients?: number;
   sessions?: number;
@@ -70,7 +73,15 @@ function DnstunnelStatusBanner() {
         running
           ? t('pages.inbounds.form.dnstunnelServiceActive')
           : t('pages.inbounds.form.dnstunnelServiceInactive'),
-        status.listenAddress,
+        status.listenAddress
+          ? status.autoBind
+            ? `${status.listenAddress} (${t(
+                status.autoBindKind === 'primary'
+                  ? 'pages.inbounds.form.dnstunnelAutoBindPrimary'
+                  : 'pages.inbounds.form.dnstunnelAutoBind',
+              )})`
+            : status.listenAddress
+          : null,
         status.baseZone,
         status.activeClients != null
           ? t('pages.inbounds.form.dnstunnelClients', { count: status.activeClients })
@@ -98,6 +109,7 @@ function DnstunnelStatusBanner() {
                 ? t('pages.inbounds.form.dnstunnelNotInstalled')
                 : summary}
             {status?.error ? ` (${status.error})` : ''}
+            {status?.bindWarning ? ` (${status.bindWarning})` : ''}
           </div>
           <Space wrap style={{ marginTop: 8 }}>
             <Button

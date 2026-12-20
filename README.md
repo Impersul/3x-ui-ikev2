@@ -181,10 +181,18 @@ is disabled so it cannot fight the panel unit for ports.
 **DNS Tunnel:** first delegate a subdomain to the server.
 Create these records at your DNS host (replace `example.com` with your
 domain and `SERVER_IP` with the server's public IPv4), and open
-**UDP 53 and TCP 53** in the cloud firewall / security group — port 53
-must also be free on the server itself (menu **32** checks this and
-warns about e.g. a systemd-resolved stub listener; it never stops
-other DNS services):
+**UDP 53 and TCP 53** in the cloud firewall / security group. On a
+fresh Ubuntu server nothing else is needed: with the inbound
+**Address** left empty (or `0.0.0.0`) on port 53, the panel
+auto-binds the server's primary private IPv4 instead of the
+wildcard — or, on a public-only server with no private IPv4, its
+primary public IPv4 — so it coexists with the systemd-resolved
+stub on `127.0.0.53:53` instead of failing with "address already
+in use". No manual IP entry is needed. The status line shows the
+effective address with an "auto private IPv4" or "auto primary
+IPv4" marker. Setting **Address** explicitly still overrides
+auto-bind (menu **32** only checks and
+warns; it never stops other DNS services):
 
 ```dns
 ns-dns.example.com.  A   SERVER_IP

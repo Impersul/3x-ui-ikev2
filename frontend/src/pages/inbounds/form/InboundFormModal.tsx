@@ -791,7 +791,11 @@ export default function InboundFormModal({
       <FormField
         name="listen"
         label={t('pages.inbounds.address')}
-        tooltip={t('pages.inbounds.form.listenHelp')}
+        tooltip={
+          protocol === Protocols.DNSTUNNEL
+            ? t('pages.inbounds.form.dnstunnelAddressHint')
+            : t('pages.inbounds.form.listenHelp')
+        }
       >
         <Input placeholder={t('pages.inbounds.monitorDesc')} />
       </FormField>

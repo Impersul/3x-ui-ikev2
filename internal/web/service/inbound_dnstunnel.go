@@ -274,11 +274,15 @@ func (s *InboundService) DnstunnelStatus() dnstunnel.Status {
 				if port == 0 {
 					port = dnstunnel.DefaultPort
 				}
-				listen := inbounds[0].Listen
+				resolution := dnstunnel.ResolveListenAddress(inbounds[0].Listen, port)
+				listen := resolution.Address
 				if listen == "" {
 					listen = "0.0.0.0"
 				}
 				st.ListenAddress = net.JoinHostPort(listen, strconv.Itoa(port))
+				st.AutoBind = resolution.Auto
+				st.AutoBindKind = string(resolution.Kind)
+				st.BindWarning = resolution.Warning
 			}
 		}
 	}
