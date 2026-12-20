@@ -51,7 +51,8 @@ func ikev2DownloadName(email string) string {
 // These routes live in the same authenticated panel API group as the
 // original .mobileconfig download.
 func (a *InboundController) ikev2Download(c *gin.Context, ext, contentType string,
-	render func(id int, email string) ([]byte, int, error)) {
+	render func(id int, email string) ([]byte, int, error),
+) {
 	c.Header("Cache-Control", "no-store")
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
