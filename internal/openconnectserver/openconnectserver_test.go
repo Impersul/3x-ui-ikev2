@@ -151,6 +151,43 @@ func TestParseUsers(t *testing.T) {
 	}
 }
 
+// Real occtl 1.3 JSON carries raw and human twins whose normalized
+// names collide: "RX" raw bytes vs "_RX" human, "Connected at"
+// timestamp vs "_Connected at" duration. The parser must always pick
+// the raw fields; alternating forms made every raw poll after a human
+// poll look like a counter reset and re-counted the whole session
+// (~100x traffic on a real server).
+func TestParseUsersJSONRawFieldsWin(t *testing.T) {
+	jsonOut := `[{"ID":64378,"Username":"user1","State":"connected","Device":"vpns0",` +
+		`"Remote IP":"203.0.113.5","IPv4":"10.9.0.84","P-t-P IPv4":"10.9.0.1",` +
+		`"RX":"25172097","TX":"18996791","_RX":"25.2 MB","_TX":"19.0 MB",` +
+		`"Average RX":"354.5 kB/s","Average TX":"267.6 kB/s",` +
+		`"Connected at":"2026-12-20 09:59","_Connected at":" 1m:11s",` +
+		`"raw_connected_at":1797760760,"Session":"abc123"}]`
+	for i := 0; i < 50; i++ {
+		sessions, ok := ParseUsersJSON(jsonOut)
+		if !ok || len(sessions) != 1 {
+			t.Fatalf("parse %d: %+v ok=%v", i, sessions, ok)
+		}
+		s := sessions[0]
+		if s.BytesIn != 25172097 || s.BytesOut != 18996791 {
+			t.Fatalf("parse %d counters: %+v", i, s)
+		}
+		if s.ConnectedSince != "1797760760" || s.VirtualIP != "10.9.0.84" || s.ID != "64378" {
+			t.Fatalf("parse %d identity: %+v", i, s)
+		}
+	}
+	if got := parseBytes("25.2 MB"); got != 25200000 {
+		t.Fatalf("decimal MB parse: %d", got)
+	}
+	if delta(25172097, 26424115) != 0 {
+		t.Fatal("small counter decrease must not re-count the session")
+	}
+	if delta(1000, 25172097) != 1000 {
+		t.Fatal("real counter reset should count the new value")
+	}
+}
+
 func TestInstructions(t *testing.T) {
 	s := Settings{ServerAddress: "vpn.example.com"}.WithDefaults()
 	out, err := Instructions(s, DefaultPort, Client{Username: "user1", Password: "password-1", Email: "a@example.com"})

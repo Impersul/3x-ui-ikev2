@@ -45,10 +45,27 @@ func ParseUsersJSON(out string) ([]Session, bool) {
 	}
 	sessions := make([]Session, 0, len(rows))
 	for _, row := range rows {
-		get := func(keys ...string) string {
+		// Exact keys first, in caller order. occtl emits both raw and
+		// human variants whose normalized names collide ("RX" raw bytes
+		// vs "_RX" human "25.2 MB"; "Connected at" timestamp vs
+		// "_Connected at" duration). Picking between them by map order
+		// made counters alternate raw/human, and the human value parsed
+		// slightly higher, so the next raw poll looked like a counter
+		// reset and the whole cumulative session was counted again.
+		get := func(exact []string, normalized ...string) string {
+			for _, key := range exact {
+				if v, ok := row[key]; ok {
+					if s := stringify(v); s != "" {
+						return s
+					}
+				}
+			}
 			for k, v := range row {
+				if strings.HasPrefix(k, "_") {
+					continue // human-readable twin of a raw field
+				}
 				norm := normalizeKey(k)
-				for _, want := range keys {
+				for _, want := range normalized {
 					if norm == want {
 						return stringify(v)
 					}
@@ -57,18 +74,18 @@ func ParseUsersJSON(out string) ([]Session, bool) {
 			return ""
 		}
 		sess := Session{
-			ID:             get("id", "sessionid"),
-			Username:       get("username", "user"),
-			RemoteIP:       get("remoteip", "remote", "ip"),
-			VirtualIP:      get("vpnipv4", "ipv4", "vpnip"),
-			Device:         get("device"),
-			ConnectedSince: get("connectedat", "connected", "connecttime", "since"),
+			ID:             get([]string{"ID", "id"}, "id", "sessionid"),
+			Username:       get([]string{"Username", "username"}, "username", "user"),
+			RemoteIP:       get([]string{"Remote IP"}, "remoteip", "remote", "ip"),
+			VirtualIP:      get([]string{"VPN IPv4", "IPv4"}, "vpnipv4", "ipv4", "vpnip"),
+			Device:         get([]string{"Device"}, "device"),
+			ConnectedSince: get([]string{"raw_connected_at", "Connected at"}, "connectedat", "connected", "connecttime", "since"),
 		}
 		if sess.Username == "" {
 			continue
 		}
-		rx := get("rx", "bytesrx", "rxbytes", "bytesin", "received")
-		tx := get("tx", "bytestx", "txbytes", "bytesout", "sent")
+		rx := get([]string{"RX"}, "rx", "bytesrx", "rxbytes", "bytesin", "received")
+		tx := get([]string{"TX"}, "tx", "bytestx", "txbytes", "bytesout", "sent")
 		if rx != "" || tx != "" {
 			sess.BytesIn = parseBytes(rx)
 			sess.BytesOut = parseBytes(tx)
@@ -114,14 +131,24 @@ func parseBytes(s string) int64 {
 	}
 	mult := float64(1)
 	if len(fields) > 1 {
+		// occtl human sizes are decimal ("25.2 MB" for 25172097 bytes);
+		// only the explicit *iB forms are binary.
 		switch strings.ToUpper(fields[1]) {
-		case "KB", "KIB":
+		case "KB":
+			mult = 1000
+		case "KIB":
 			mult = 1024
-		case "MB", "MIB":
+		case "MB":
+			mult = 1000 * 1000
+		case "MIB":
 			mult = 1024 * 1024
-		case "GB", "GIB":
+		case "GB":
+			mult = 1000 * 1000 * 1000
+		case "GIB":
 			mult = 1024 * 1024 * 1024
-		case "TB", "TIB":
+		case "TB":
+			mult = 1000 * 1000 * 1000 * 1000
+		case "TIB":
 			mult = 1024 * 1024 * 1024 * 1024
 		}
 	}

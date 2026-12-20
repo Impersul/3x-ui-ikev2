@@ -285,9 +285,15 @@ func (m *Manager) CollectTraffic(ctx context.Context) ([]Traffic, []string, erro
 	return out, online, nil
 }
 
-// delta handles a counter reset by counting the new value.
+// delta handles a counter reset by counting the new value. A small
+// decrease is not a reset: it is rounding/alternation between raw and
+// human counter forms, and counting the full cumulative value there
+// re-adds the whole session on every poll.
 func delta(cur, prev int64) int64 {
 	if cur < prev {
+		if prev > 0 && cur > prev*9/10 {
+			return 0
+		}
 		return max(cur, 0)
 	}
 	return cur - prev
