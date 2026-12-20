@@ -165,10 +165,11 @@ describe('clients page tunnel configs follow Hosts', () => {
     const inbound = { id: 7, remark: 'wg' };
     const a = formatTunnelConfigMeta(inbound, 'alice', 2, 'edge.example.com:443');
     const b = formatTunnelConfigMeta(inbound, 'alice', 2, 'edge2.example.com:51820');
-    expect([a.fileName, b.fileName]).toEqual([
-      'alice-wg-edge.example.com_443.conf',
-      'alice-wg-edge2.example.com_51820.conf',
-    ]);
+    // Tunnel names come from the .conf stem: <=15 chars, restricted charset.
+    for (const meta of [a, b]) {
+      expect(meta.fileName).toMatch(/^[A-Za-z0-9_=+.-]{1,15}\.conf$/);
+    }
+    expect(a.fileName).not.toBe(b.fileName);
     expect([a.label, b.label]).toEqual([
       'wg - edge.example.com:443',
       'wg - edge2.example.com:51820',

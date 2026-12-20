@@ -53,7 +53,13 @@ export default function ClientWireguardDevices({
       {configs.map((config) => {
         const { inbound, deviceId, deviceName, text, enabled } = config;
         const name = deviceName || t('pages.clients.wgDevices.primary');
-        const meta = formatTunnelConfigMeta(inbound, clientEmail, configs.length, config.endpoint);
+        const meta = formatTunnelConfigMeta(
+          inbound,
+          clientEmail,
+          configs.length,
+          config.endpoint,
+          deviceId,
+        );
         const label =
           meta.label || [inbound.remark || inbound.tag, name].filter(Boolean).join(' · ');
         const device = state.data?.inbounds
@@ -106,14 +112,7 @@ export default function ClientWireguardDevices({
                   aria-label={`${name} ${t('download')}`}
                   icon={<DownloadOutlined aria-hidden />}
                   disabled={!enabled}
-                  onClick={() =>
-                    FileManager.downloadTextFile(
-                      text,
-                      deviceId === 'primary'
-                        ? meta.fileName
-                        : meta.fileName.replace(/\.conf$/, `-${deviceId}.conf`),
-                    )
-                  }
+                  onClick={() => FileManager.downloadTextFile(text, meta.fileName)}
                 />
               </Tooltip>
               <Popover

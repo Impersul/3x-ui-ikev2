@@ -467,7 +467,13 @@ function ClientQrModalContent({
       });
     });
     wgConfigs.forEach(({ inbound, deviceId, endpoint, text }) => {
-      const meta = formatTunnelConfigMeta(inbound, client?.email, wgConfigs.length, endpoint);
+      const meta = formatTunnelConfigMeta(
+        inbound,
+        client?.email,
+        wgConfigs.length,
+        endpoint,
+        deviceId,
+      );
       const label = (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <Tag color="cyan" style={{ margin: 0 }}>
@@ -479,17 +485,7 @@ function ClientQrModalContent({
       out.push({
         key: `wg-config-${inbound.id}-${deviceId}-${endpoint}`,
         label,
-        children: (
-          <QrPanel
-            value={text}
-            remark={meta.qrRemark}
-            downloadName={
-              deviceId === 'primary'
-                ? meta.fileName
-                : meta.fileName.replace(/\.conf$/, `-${deviceId}.conf`)
-            }
-          />
-        ),
+        children: <QrPanel value={text} remark={meta.qrRemark} downloadName={meta.fileName} />,
       });
     });
     awgConfigs.forEach(({ inbound, endpoint, text }) => {
