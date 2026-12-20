@@ -9,9 +9,11 @@ import (
 )
 
 func watExit() *Spec {
-	return &Spec{Kind: KindWat, Name: "demo", Role: RoleExit,
+	return &Spec{
+		Kind: KindWat, Name: "demo", Role: RoleExit,
 		Transports: []string{"tcp", "icmp"}, CarrierPort: 18443, PeerHost: "198.51.100.7",
-		Forwards: []Forward{{Listen: 2097, Target: 2095}}}
+		Forwards: []Forward{{Listen: 2097, Target: 2095}},
+	}
 }
 
 func TestWatConfigAndPairing(t *testing.T) {
@@ -24,8 +26,10 @@ func TestWatConfigAndPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"mode: server", "carrier: tcp+icmp",
-		"pairing: false", "listen-tcp:", "  - 2095", "metrics: 127.0.0.1:"} {
+	for _, want := range []string{
+		"mode: server", "carrier: tcp+icmp",
+		"pairing: false", "listen-tcp:", "  - 2095", "metrics: 127.0.0.1:",
+	} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("wat config missing %q:\n%s", want, cfg)
 		}
@@ -57,10 +61,12 @@ func TestWatConfigAndPairing(t *testing.T) {
 }
 
 func TestRakhshConfigAndPairing(t *testing.T) {
-	spec := &Spec{Kind: KindRakhsh, Name: "demo", Role: RoleExit,
+	spec := &Spec{
+		Kind: KindRakhsh, Name: "demo", Role: RoleExit,
 		Transports: []string{"wss", "quic"}, CarrierPort: 17000,
 		SNI: "www.example.com", WSPath: "/live", Resume: true,
-		Forwards: []Forward{{Listen: 2098, Target: 2095}}}
+		Forwards: []Forward{{Listen: 2098, Target: 2095}},
+	}
 	sec, err := GenerateSecret(KindRakhsh)
 	if err != nil {
 		t.Fatal(err)
@@ -69,9 +75,11 @@ func TestRakhshConfigAndPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`role = "exit"`, `carrier = "wss"`,
+	for _, want := range []string{
+		`role = "exit"`, `carrier = "wss"`,
 		`tunnel_listen = "0.0.0.0:17000"`, "[[link]]", `carrier = "quic"`,
-		"[[forward]]", `target = "127.0.0.1:2095"`, "control_socket"} {
+		"[[forward]]", `target = "127.0.0.1:2095"`, "control_socket",
+	} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("rakhsh config missing %q:\n%s", want, cfg)
 		}
@@ -102,8 +110,10 @@ func TestValidationLimits(t *testing.T) {
 	bad := []*Spec{
 		{Kind: KindWat, Name: "x", Role: RoleExit, Transports: []string{"ptcp", "tcp"}},
 		{Kind: KindWat, Name: "x", Role: RoleEntry, Transports: []string{"tcp"}},
-		{Kind: KindRakhsh, Name: "x", Role: RoleExit, Transports: []string{"shabdiz-gre"},
-			Forwards: []Forward{{Listen: 2098, Target: 2095}}},
+		{
+			Kind: KindRakhsh, Name: "x", Role: RoleExit, Transports: []string{"shabdiz-gre"},
+			Forwards: []Forward{{Listen: 2098, Target: 2095}},
+		},
 		{Kind: KindRakhsh, Name: "x", Role: RoleExit, Transports: []string{"nope"}},
 	}
 	for i, s := range bad {
@@ -114,9 +124,11 @@ func TestValidationLimits(t *testing.T) {
 	// All transports accepted singly (raw needs peer IP both sides).
 	for _, kind := range []string{KindWat, KindRakhsh} {
 		for _, tr := range Transports(kind) {
-			s := &Spec{Kind: kind, Name: "x", Role: RoleExit,
+			s := &Spec{
+				Kind: kind, Name: "x", Role: RoleExit,
 				PeerHost: "203.0.113.10", Transports: []string{tr},
-				Forwards: []Forward{{Listen: 2097, Target: 2095, UDP: strings.HasPrefix(tr, "shabdiz-")}}}
+				Forwards: []Forward{{Listen: 2097, Target: 2095, UDP: strings.HasPrefix(tr, "shabdiz-")}},
+			}
 			if err := s.Validate(); err != nil {
 				t.Errorf("%s %s rejected: %v", kind, tr, err)
 			}
@@ -144,11 +156,15 @@ func TestManagerApplyFakeRunner(t *testing.T) {
 		t.Fatal(err)
 	}
 	fr := &fakeRunner{}
-	m := &Manager{UnitDir: dir, Runner: fr,
+	m := &Manager{
+		UnitDir: dir, Runner: fr,
 		BinaryOverride: map[string]string{KindRakhsh: bin},
-		ConfigDirFn:    func(string) string { return dir }}
-	spec := &Spec{Kind: KindRakhsh, Name: "demo", Role: RoleExit,
-		Transports: []string{"wss"}, SNI: "www.example.com"}
+		ConfigDirFn:    func(string) string { return dir },
+	}
+	spec := &Spec{
+		Kind: KindRakhsh, Name: "demo", Role: RoleExit,
+		Transports: []string{"wss"}, SNI: "www.example.com",
+	}
 	sec, _ := GenerateSecret(KindRakhsh)
 	if err := m.Apply(context.Background(), spec, sec, true); err != nil {
 		t.Fatal(err)

@@ -75,8 +75,10 @@ func (s *ExtTunnelService) row(kind string, id int) (*model.ExtTunnelProfile, *e
 }
 
 func (s *ExtTunnelService) view(ctx context.Context, row *model.ExtTunnelProfile, spec *exttunnel.Spec) *ExtView {
-	return &ExtView{Id: row.Id, Kind: row.Kind, Name: row.Name,
-		Enabled: row.Enabled, Spec: spec, Status: s.manager.Status(ctx, spec)}
+	return &ExtView{
+		Id: row.Id, Kind: row.Kind, Name: row.Name,
+		Enabled: row.Enabled, Spec: spec, Status: s.manager.Status(ctx, spec),
+	}
 }
 
 func (s *ExtTunnelService) List(ctx context.Context, kind string) ([]ExtView, error) {
@@ -194,9 +196,11 @@ func (s *ExtTunnelService) Create(ctx context.Context, spec *exttunnel.Spec, sec
 	specJSON, _ := json.Marshal(spec)
 	secJSON, _ := json.Marshal(sec)
 	now := time.Now().Unix()
-	row := model.ExtTunnelProfile{Kind: spec.Kind, Name: spec.Name,
+	row := model.ExtTunnelProfile{
+		Kind: spec.Kind, Name: spec.Name,
 		Spec: string(specJSON), Secret: string(secJSON),
-		Enabled: true, CreatedAt: now, UpdatedAt: now}
+		Enabled: true, CreatedAt: now, UpdatedAt: now,
+	}
 	if err := database.GetDB().Create(&row).Error; err != nil {
 		return nil, fmt.Errorf("save %s profile: %w", spec.Kind, err)
 	}

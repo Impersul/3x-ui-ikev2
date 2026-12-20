@@ -357,6 +357,29 @@ setup_goose() {
     return 0
 }
 
+# WatTunnel/Rakhsh are opt-in sidecars: env flag or already installed
+# binary refreshes pinned upstream release with SHA256 via x-ui script.
+setup_exttunnel() {
+    local kind="$1" env_name bin menu label
+    if [[ "${kind}" == "wattunnel" ]]; then
+        env_name="XUI_INSTALL_WATTUNNEL"; bin="/usr/local/bin/wattun"; menu="36"; label="WatTunnel"
+    else
+        env_name="XUI_INSTALL_RAKHSH"; bin="/usr/local/bin/rakhsh"; menu="37"; label="Rakhsh"
+    fi
+    if [[ "${!env_name:-}" != "true" ]] && [[ ! -x "${bin}" ]]; then
+        echo -e "${yellow}${label} not installed. Run 'x-ui' menu ${menu} or set ${env_name}=true to enable it.${plain}"
+        return 0
+    fi
+    if [[ ! -x /usr/bin/x-ui ]] || ! grep -Fq 'setup_exttunnel_for_lifecycle()' /usr/bin/x-ui; then
+        echo -e "${yellow}This release does not support ${label} setup. Skipping.${plain}"
+        return 0
+    fi
+    if ! /usr/bin/x-ui "setup-${kind}" "${2:-update}"; then
+        echo -e "${yellow}${label} setup did not finish. Use the ${label} menu (x-ui, option ${menu}) to retry.${plain}"
+    fi
+    return 0
+}
+
 # EZTunnel is opt-in: XUI_INSTALL_EZTUNNEL=true (or an already installed
 # /usr/local/bin/eztunnel) refreshes the pinned upstream binary with
 # SHA256 verification via the x-ui script. Failure only warns.
@@ -804,6 +827,8 @@ update_x-ui() {
     setup_eztunnel update
     setup_goose update
     setup_openconnect update
+    setup_exttunnel wattunnel update
+    setup_exttunnel rakhsh update
 
     if [[ $release == "alpine" ]]; then
         echo -e "${green}Installing startup unit x-ui.rc...${plain}"

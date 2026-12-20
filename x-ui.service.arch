@@ -49,7 +49,7 @@ ProtectSystem=full
 # grant /usr or /etc to accommodate it.
 # ReadWritePaths= requires systemd >= 231; ReadWriteDirectories= is the deprecated
 # alias for older systemd, needed so ProtectSystem=full keeps /etc/x-ui writable.
-ReadWritePaths=-/etc/x-ui -/usr/local/x-ui -/var/log/x-ui -/etc/swanctl -/etc/openvpn -/etc/ocserv -/etc/eztunnel -/etc/goose -/etc/systemd/system
+ReadWritePaths=-/etc/x-ui -/usr/local/x-ui -/var/log/x-ui -/etc/swanctl -/etc/openvpn -/etc/ocserv -/etc/eztunnel -/etc/goose -/etc/wattunnel -/etc/rakhsh -/etc/systemd/system
 ReadWriteDirectories=-/etc/x-ui -/usr/local/x-ui -/var/log/x-ui -/etc/swanctl -/etc/openvpn
 # A kernel-TUN WireGuard outbound zeroes net.ipv{4,6}.conf.*.rp_filter as Xray starts
 # (#6796). Reopen only /proc/sys/net: kernel.* (core_pattern among them) stays read-only.

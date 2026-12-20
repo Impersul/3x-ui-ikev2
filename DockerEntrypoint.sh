@@ -145,5 +145,13 @@ if [ "$XUI_ENABLE_GOOSE" = "true" ]; then
     echo "XUI_ENABLE_GOOSE=true: GooseRelay profiles need systemd (x-ui menu 34 on a normal host); they do not run in Docker" >&2
 fi
 
+# WatTunnel/Rakhsh profiles are systemd services too; same reminder.
+if [ "$XUI_ENABLE_WATTUNNEL" = "true" ]; then
+    echo "XUI_ENABLE_WATTUNNEL=true: WatTunnel profiles need systemd (x-ui menu 36 on a normal host); they do not run in Docker" >&2
+fi
+if [ "$XUI_ENABLE_RAKHSH" = "true" ]; then
+    echo "XUI_ENABLE_RAKHSH=true: Rakhsh profiles need systemd (x-ui menu 37 on a normal host); they do not run in Docker" >&2
+fi
+
 # Run x-ui
 exec /app/x-ui

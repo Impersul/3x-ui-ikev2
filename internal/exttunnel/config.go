@@ -28,14 +28,6 @@ func UnitName(kind, name string) string {
 	return "x-ui-rakhsh-" + name + ".service"
 }
 
-func configFile(kind, name string) string {
-	ext := ".toml"
-	if kind == KindWat {
-		ext = ".yml"
-	}
-	return ConfigDir(kind) + "/" + name + ext
-}
-
 func keyFile(name string) string { return ConfigDir(KindWat) + "/" + name + ".key" }
 
 func controlSocket(name string) string { return "/run/rakhsh-" + name + ".sock" }

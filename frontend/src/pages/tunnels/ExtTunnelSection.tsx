@@ -73,7 +73,8 @@ function defaultSpec(kind: ExtKind): ExtSpec {
 
 export default function ExtTunnelSection({ kind }: { kind: ExtKind }) {
   const { t } = useTranslation();
-  const tk = (k: string) => t(`pages.${kind}.${k}`);
+  const tk = (k: string) =>
+    kind === 'wattunnel' ? t('pages.wattunnel.' + k) : t('pages.rakhsh.' + k);
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   const { profiles, refetch } = useExtTunnelQuery(kind);
