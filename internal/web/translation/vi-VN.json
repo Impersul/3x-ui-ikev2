@@ -3507,7 +3507,14 @@
         "import": "Import failed",
         "test": "VLESS Reverse test",
         "list": "Failed to list profiles",
-        "pairing": "Failed to get pairing code"
+        "pairing": "Failed to get pairing code",
+        "logs": "Logs",
+        "sslIssue": "SSL certificate issue",
+        "sslVerify": "SSL TXT verification",
+        "sslRenew": "SSL certificate renewal",
+        "sslImport": "SSL certificate import",
+        "sslExport": "SSL certificate export",
+        "sslStatus": "SSL certificate status"
       }
     }
   },

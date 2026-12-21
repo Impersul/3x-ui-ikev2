@@ -3507,7 +3507,14 @@
         "import": "Import failed",
         "test": "VLESS Reverse test",
         "list": "Failed to list profiles",
-        "pairing": "Failed to get pairing code"
+        "pairing": "Failed to get pairing code",
+        "logs": "گزارش‌ها",
+        "sslIssue": "صدور گواهی SSL",
+        "sslVerify": "تأیید رکورد TXT گواهی SSL",
+        "sslRenew": "تمدید گواهی SSL",
+        "sslImport": "وارد کردن گواهی SSL",
+        "sslExport": "خروجی گرفتن از گواهی SSL",
+        "sslStatus": "وضعیت گواهی SSL"
       }
     }
   },
