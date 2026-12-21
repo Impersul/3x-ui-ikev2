@@ -49,7 +49,7 @@ func ValidateDomain(d string) error {
 			return fmt.Errorf("domain %q is not valid", d)
 		}
 		for _, r := range label {
-			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
 				return fmt.Errorf("domain %q is not valid", d)
 			}
 		}

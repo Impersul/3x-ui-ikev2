@@ -214,7 +214,8 @@ func sslReadMeta(dir string) *sslMeta {
 // Pre-create: profileId 0, name required. With profileId the profile
 // name wins.
 func (s *VlessReverseService) resolveSSLTarget(name string, profileID int) (
-	dir string, row *model.VlessReverseProfile, spec *vlessreverse.Spec, sec *vlessreverse.Secret, err error) {
+	dir string, row *model.VlessReverseProfile, spec *vlessreverse.Spec, sec *vlessreverse.Secret, err error,
+) {
 	if profileID > 0 {
 		row, spec, sec, err = s.row(profileID)
 		if err != nil {
@@ -236,7 +237,8 @@ func (s *VlessReverseService) resolveSSLTarget(name string, profileID int) (
 // re-provisions inbounds and restarts Xray.
 func (s *VlessReverseService) applySSLToProfile(
 	row *model.VlessReverseProfile, spec *vlessreverse.Spec, sec *vlessreverse.Secret,
-	dir, domain, method, email, certFile, keyFile string, info *vlessreverse.CertInfo) error {
+	dir, domain, method, email, certFile, keyFile string, info *vlessreverse.CertInfo,
+) error {
 	spec.SslDomain, spec.SslMethod = domain, method
 	if email != "" {
 		spec.SslEmail = email
@@ -310,7 +312,8 @@ func (s *VlessReverseService) adoptSSLFiles(spec *vlessreverse.Spec, sec *vlessr
 func (s *VlessReverseService) installAndFinish(
 	dir string, row *model.VlessReverseProfile, spec *vlessreverse.Spec, sec *vlessreverse.Secret,
 	name string, profileID int, domain, method, email string, wildcard bool, zone string,
-	certPEM, keyPEM []byte) (*VlessReverseSslResult, error) {
+	certPEM, keyPEM []byte,
+) (*VlessReverseSslResult, error) {
 	info, err := vlessreverse.ValidateCertKey(certPEM, keyPEM, domain)
 	if err != nil {
 		return nil, err

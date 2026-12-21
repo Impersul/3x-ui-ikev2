@@ -437,7 +437,7 @@ func (f *fakeACME) handle(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/acme/new-nonce":
 		f.nonce++
 		w.Header().Set("Replay-Nonce", fmt.Sprintf("nonce-%d", f.nonce))
-		w.WriteHeader(200)
+		w.WriteHeader(http.StatusOK)
 	case r.URL.Path == "/acme/new-account":
 		_ = jwsPayload(r)
 		w.Header().Set("Location", f.base+"/acme/acct/1")
@@ -531,7 +531,7 @@ func (f *fakeACME) handle(w http.ResponseWriter, r *http.Request) {
 		f.nonce++
 		w.Header().Set("Replay-Nonce", fmt.Sprintf("nonce-%d", f.nonce))
 		w.Header().Set("Content-Type", "application/pem-certificate-chain")
-		w.WriteHeader(200)
+		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(f.certPEM)
 	default:
 		f.writeJSON(w, 404, map[string]any{"detail": "not found"})
@@ -566,9 +566,13 @@ func TestAcmeManualFlowWildcard(t *testing.T) {
 		t.Fatal(err)
 	}
 	pub := &accountKey.PublicKey
+	rawPub, err := pub.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
 	jwk := fmt.Sprintf(`{"crv":"P-256","kty":"EC","x":"%s","y":"%s"}`,
-		base64.RawURLEncoding.EncodeToString(pub.X.FillBytes(make([]byte, 32))),
-		base64.RawURLEncoding.EncodeToString(pub.Y.FillBytes(make([]byte, 32))))
+		base64.RawURLEncoding.EncodeToString(rawPub[1:33]),
+		base64.RawURLEncoding.EncodeToString(rawPub[33:65]))
 	thumb := sha256.Sum256([]byte(jwk))
 	keyAuth := "token-0." + base64.RawURLEncoding.EncodeToString(thumb[:])
 	digest := sha256.Sum256([]byte(keyAuth))

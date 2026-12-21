@@ -128,9 +128,16 @@ func parseECKeyPEM(pemStr string) (*ecdsa.PrivateKey, error) {
 
 func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
+func jwkXY(pub *ecdsa.PublicKey) (x, y []byte) {
+	raw, err := pub.Bytes()
+	if err != nil || len(raw) != 65 {
+		return make([]byte, 32), make([]byte, 32)
+	}
+	return raw[1:33], raw[33:65]
+}
+
 func jwkThumbprint(pub *ecdsa.PublicKey) string {
-	x := pub.X.FillBytes(make([]byte, 32))
-	y := pub.Y.FillBytes(make([]byte, 32))
+	x, y := jwkXY(pub)
 	// RFC 7638 required members in lexicographic order.
 	raw := fmt.Sprintf(`{"crv":"P-256","kty":"EC","x":"%s","y":"%s"}`, b64url(x), b64url(y))
 	sum := sha256.Sum256([]byte(raw))
@@ -159,7 +166,11 @@ func (c *AcmeClient) newSession(accountKey *ecdsa.PrivateKey, directoryURL strin
 	if dirURL == "" {
 		dirURL = c.directoryURL()
 	}
-	resp, err := c.httpClient().Get(dirURL)
+	req, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, dirURL, nil)
+	if reqErr != nil {
+		return nil, fmt.Errorf("acme directory request failed: %w", reqErr)
+	}
+	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("acme directory request failed: %w", err)
 	}
@@ -263,10 +274,11 @@ func (s *acmeSession) sign(url string, payload any, useJWK bool) ([]byte, error)
 	}
 	if useJWK {
 		pub := &s.accountKey.PublicKey
+		x, y := jwkXY(pub)
 		protected["jwk"] = map[string]any{
 			"kty": "EC", "crv": "P-256",
-			"x": b64url(pub.X.FillBytes(make([]byte, 32))),
-			"y": b64url(pub.Y.FillBytes(make([]byte, 32))),
+			"x": b64url(x),
+			"y": b64url(y),
 		}
 	} else {
 		protected["kid"] = s.accountURL
