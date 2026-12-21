@@ -6,8 +6,9 @@ panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel, Rakhsh, Nipo
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
   `.mobileconfig` profile, no app needed), Android (per-client
   `.sswan` profile for the strongSwan app, or native IKEv2/IPSec
-  MSCHAPv2 with the downloadable CA certificate), and MikroTik
-  RouterOS (per-client `.rsc` script + CA certificate).
+  MSCHAPv2 with the downloadable CA certificate), MikroTik
+  RouterOS (per-client `.rsc` script + CA certificate), and Windows
+  (per-client `.ps1` setup script for the built-in IKEv2 client).
   EAP-MSCHAPv2 username/password clients,
   auto-generated CA + server certificate, client pool/DNS, crypto
   proposals, DPD/MOBIKE/NAT-T, full or split tunnel.
@@ -211,7 +212,7 @@ starts it.
 **IKEv2:** Panel → Inbounds → Add → protocol `ikev2`, port 4500, set
 the server address to your domain, add a client, then use the
 per-client downloads in the client info dialog. The `.mobileconfig`,
-`.sswan` and `.rsc` files contain that client's password in
+`.sswan`, `.rsc` and `.ps1` files contain that client's password in
 cleartext — treat them like a password and delete them after import.
 
 - **iOS / macOS:** download `.mobileconfig`, install it, then
@@ -233,6 +234,16 @@ cleartext — treat them like a password and delete them after import.
   its own objects and keeps your LAN list edits. If the tunnel is up
   but LAN traffic bypasses it, exclude it from fasttrack
   (`ipsec-policy=out,none` accept rule before fasttrack).
+- **Windows:** download the `.ps1`, then in PowerShell as
+  Administrator run
+  `powershell -ExecutionPolicy Bypass -File .\<file>.ps1`. It installs
+  the CA into Local Machine Trusted Root, creates the built-in IKEv2
+  connection (EAP-MSCHAPv2, Require encryption), forces the
+  AES256/SHA256/DH Group14 proposal Windows does not offer by default
+  (the "policy match error"), and connects once. Delete the script
+  after running; it contains the password. The connection is created
+  for the Windows user running the script, so elevate your own
+  account. Re-running repairs the same connection.
 
 **OpenVPN:** Panel → Inbounds → Add → protocol `openvpn`, port 443
 TCP, set the server address to your domain, add a client, then download

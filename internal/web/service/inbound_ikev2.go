@@ -334,6 +334,21 @@ func (s *InboundService) Ikev2MikrotikScript(inboundId int, email string) ([]byt
 	return script, http.StatusOK, nil
 }
 
+// Ikev2WindowsScript renders the Windows built-in IKEv2 setup script
+// (.ps1) for one client. It embeds the CA and the cleartext password
+// (base64-encoded for PowerShell 5.1 safety, not encryption).
+func (s *InboundService) Ikev2WindowsScript(inboundId int, email string) ([]byte, int, error) {
+	ctx, status, err := s.ikev2ClientContext(inboundId, email)
+	if err != nil {
+		return nil, status, err
+	}
+	script, err := strongswan.WindowsScript(ctx.displayName, ctx.settings, ctx.cred, ctx.caPEM)
+	if err != nil {
+		return nil, http.StatusBadRequest, err
+	}
+	return script, http.StatusOK, nil
+}
+
 // Ikev2CACert returns the panel CA certificate (PEM) for manual import on
 // Android native VPN, MikroTik, or Windows.
 func (s *InboundService) Ikev2CACert(inboundId int) ([]byte, int, error) {

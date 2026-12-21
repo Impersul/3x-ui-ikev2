@@ -164,6 +164,7 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	g.GET("/ikev2Profile/:id/:email", a.getIkev2Profile)
 	g.GET("/ikev2Android/:id/:email", a.getIkev2AndroidProfile)
 	g.GET("/ikev2Mikrotik/:id/:email", a.getIkev2Mikrotik)
+	g.GET("/ikev2Windows/:id/:email", a.getIkev2Windows)
 	g.GET("/ikev2CA/:id", a.getIkev2CA)
 	g.GET("/openvpnStatus", a.getOpenvpnStatus)
 	g.GET("/openvpnProfile/:id/:email", a.getOpenvpnProfile)

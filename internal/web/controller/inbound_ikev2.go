@@ -46,8 +46,8 @@ func ikev2DownloadName(email string) string {
 	return name
 }
 
-// ikev2Download serves one per-client IKEv2 file. The .mobileconfig, .sswan
-// and .rsc files embed the client password, so none of them is ever cached.
+// ikev2Download serves one per-client IKEv2 file. The .mobileconfig, .sswan,
+// .rsc and .ps1 files embed the client password, so none of them is ever cached.
 // These routes live in the same authenticated panel API group as the
 // original .mobileconfig download.
 func (a *InboundController) ikev2Download(c *gin.Context, ext, contentType string,
@@ -91,6 +91,14 @@ func (a *InboundController) getIkev2AndroidProfile(c *gin.Context) {
 func (a *InboundController) getIkev2Mikrotik(c *gin.Context) {
 	a.ikev2Download(c, ".rsc", "text/plain; charset=utf-8",
 		a.inboundService.Ikev2MikrotikScript)
+}
+
+// getIkev2Windows downloads one client's Windows built-in IKEv2 setup
+// script (.ps1, embedded CA + cleartext password; run as Administrator,
+// delete after running).
+func (a *InboundController) getIkev2Windows(c *gin.Context) {
+	a.ikev2Download(c, "-windows-ikev2.ps1", "text/plain; charset=utf-8",
+		a.inboundService.Ikev2WindowsScript)
 }
 
 // getIkev2CA downloads the panel CA certificate as ikev2-ca.crt (PEM) for

@@ -251,3 +251,102 @@ func TestRouterOSQuote(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowsScript(t *testing.T) {
+	caPEM := testCAPEM(t)
+	settings := Settings{ServerAddress: "vpn.example.com"}
+	client := Client{Username: "user1", Password: "p\"a$s`\\s word"}
+	raw, err := WindowsScript("My VPN!", settings, client, caPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := string(raw)
+	// ASCII only: Windows PowerShell 5.1 reads .ps1 as ANSI without a BOM.
+	for i := 0; i < len(script); i++ {
+		if script[i] > 0x7f {
+			t.Fatalf("script byte %d is non-ASCII", i)
+		}
+	}
+	b64 := func(s string) string {
+		return "'" + base64.StdEncoding.EncodeToString([]byte(s)) + "'"
+	}
+	block, _ := pem.Decode(caPEM)
+	for _, want := range []string{
+		"xui-ikev2-windows1",
+		"#Requires -RunAsAdministrator",
+		"DELETE it after running",
+		"$ConnectionName = Decode " + b64("My VPN - user1"),
+		"$ServerAddress  = Decode " + b64("vpn.example.com"),
+		"$Username       = Decode " + b64("user1"),
+		"$Password       = Decode " + b64(client.Password),
+		"$CaCertBase64   = '" + base64.StdEncoding.EncodeToString(block.Bytes) + "'",
+		"$SplitTunneling = $false",
+		"$_.Subject -eq 'CN=3x-ui IKEv2 CA'",
+		"'Cert:\\CurrentUser\\Root'",
+		"'Cert:\\LocalMachine\\Root'",
+		"X509Store('Root', 'LocalMachine')",
+		"New-EapConfiguration",
+		"Add-VpnConnection",
+		"Set-VpnConnection -Name $ConnectionName",
+		"-TunnelType Ikev2 -EncryptionLevel Required -AuthenticationMethod Eap",
+		"-EapConfigXmlStream $eap.EapConfigXmlStream -RememberCredential",
+		"Set-VpnConnectionIPsecConfiguration",
+		"-AuthenticationTransformConstants SHA256128",
+		"-CipherTransformConstants AES256",
+		"-EncryptionMethod AES256",
+		"-IntegrityCheckMethod SHA256",
+		"-DHGroup Group14",
+		"-PfsGroup None -Force",
+		"rasdial.exe $ConnectionName $Username $Password",
+		"DELETE this script file now",
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("script missing %q\n%s", want, script)
+		}
+	}
+	// Hostile password travels base64 only, never raw.
+	if strings.Contains(script, client.Password) {
+		t.Error("password leaked raw into script")
+	}
+	// Deterministic.
+	again, err := WindowsScript("My VPN!", settings, client, caPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(again) != script {
+		t.Error("same inputs must render byte-identical script")
+	}
+	// Split tunnel flips the switch; hostile inputs are rejected.
+	splitSettings := Settings{
+		ServerAddress: "vpn.example.com",
+		TunnelMode:    "split",
+		SplitNetworks: []string{"10.0.0.0/8"},
+	}
+	splitRaw, err := WindowsScript("", splitSettings,
+		Client{Username: "user1", Password: "password1"}, caPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(splitRaw), "$SplitTunneling = $true") ||
+		!strings.Contains(string(splitRaw), b64("IKEv2 - user1")) {
+		t.Errorf("split script wrong:\n%s", splitRaw)
+	}
+	if _, err := WindowsScript("x", Settings{ServerAddress: "bad host!"},
+		Client{Username: "user1", Password: "password1"}, caPEM); err == nil {
+		t.Error("hostile server address accepted")
+	}
+	if _, err := WindowsScript("x", settings,
+		Client{Username: "user1", Password: "password1"}, []byte("not pem")); err == nil {
+		t.Error("non-PEM CA accepted")
+	}
+	// Display-name newline cannot inject a comment/script line: the name is
+	// sanitized and base64-encoded, and comments use routerOSComment.
+	injected, err := WindowsScript("VPN\nRemove-Item C:\\", settings,
+		Client{Username: "user1", Password: "password1"}, caPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(injected), "\nRemove-Item") {
+		t.Error("display name injected a script line")
+	}
+}

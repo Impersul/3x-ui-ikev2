@@ -287,7 +287,7 @@ export default function ClientInfoModal({
 
   async function downloadIkev2File(
     inboundId: number,
-    kind: 'ikev2Profile' | 'ikev2Android' | 'ikev2Mikrotik' | 'ikev2CA',
+    kind: 'ikev2Profile' | 'ikev2Android' | 'ikev2Mikrotik' | 'ikev2Windows' | 'ikev2CA',
     filename: string,
   ) {
     if (!client?.email || downloadingProfileId !== null) return;
@@ -1124,6 +1124,22 @@ export default function ClientInfoModal({
                           }
                         >
                           {t('pages.clients.ikev2DownloadMikrotik')}
+                        </Button>
+                      </Tooltip>
+                      <Tooltip title={t('pages.clients.ikev2DownloadWindowsHint')}>
+                        <Button
+                          icon={<DownloadOutlined aria-hidden />}
+                          loading={downloadingProfileId === ib.id}
+                          disabled={downloadingProfileId !== null}
+                          onClick={() =>
+                            void downloadIkev2File(
+                              ib.id,
+                              'ikev2Windows',
+                              `${client.email}-windows-ikev2.ps1`,
+                            )
+                          }
+                        >
+                          {t('pages.clients.ikev2DownloadWindows')}
                         </Button>
                       </Tooltip>
                       <Tooltip title={t('pages.clients.ikev2DownloadCAHint')}>

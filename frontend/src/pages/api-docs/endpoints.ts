@@ -527,6 +527,23 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/inbounds/ikev2Windows/:id/:email',
+        summary:
+          'Download a Windows built-in IKEv2 setup script (.ps1) for one client of an IKEv2 inbound. Run it in PowerShell as Administrator: it embeds the panel CA and the client EAP username/password (cleartext, delete after running), installs the CA into Local Machine Trusted Root, creates or repairs the IKEv2 connection with EAP-MSCHAPv2 and Require encryption, forces the AES256/SHA256/DH Group14 IPsec proposal Windows does not offer by default (the policy-match error), and connects once.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'IKEv2 inbound ID.' },
+          { name: 'email', in: 'path', type: 'string', desc: 'Client email on that inbound.' },
+        ],
+        responses: {
+          '200': {
+            description: 'PowerShell setup script (.ps1).',
+            content: { 'text/plain': { schema: { type: 'string' } } },
+          },
+          '404': { description: 'No such IKEv2 inbound or client.' },
+        },
+      },
+      {
+        method: 'GET',
         path: '/panel/api/inbounds/ikev2CA/:id',
         summary:
           'Download the panel IKEv2 CA certificate as ikev2-ca.crt (PEM) for manual client setup: Android native VPN, MikroTik RouterOS (/certificate/import), or Windows. Contains no password.',

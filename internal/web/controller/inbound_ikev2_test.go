@@ -34,6 +34,7 @@ func TestIkev2DownloadHandlersRejectBadID(t *testing.T) {
 		"profile":  a.getIkev2Profile,
 		"android":  a.getIkev2AndroidProfile,
 		"mikrotik": a.getIkev2Mikrotik,
+		"windows":  a.getIkev2Windows,
 		"ca":       a.getIkev2CA,
 	}
 	for name, handler := range handlers {
