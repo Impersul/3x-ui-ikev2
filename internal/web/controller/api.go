@@ -278,6 +278,9 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	NewExtTunnelController(api.Group("/wattunnel"), "wattunnel")
 	NewExtTunnelController(api.Group("/rakhsh"), "rakhsh")
 
+	// VLESS Reverse 3x-ui (Iran portal <-> foreign bridge, Xray built-in)
+	NewVlessReverseController(api.Group("/vlessReverse"))
+
 	// Settings + Xray config management live under the API surface too, so the
 	// same API token drives them. Paths are /panel/api/setting/* and
 	// /panel/api/xray/*.

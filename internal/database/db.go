@@ -89,6 +89,7 @@ func allModels() []any {
 		&model.EzTunnel{},
 		&model.GooseProfile{},
 		&model.ExtTunnelProfile{},
+		&model.VlessReverseProfile{},
 		&model.HostTombstone{},
 		&model.NodeClientTraffic{},
 		&model.NodeClientIp{},

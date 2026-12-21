@@ -7912,6 +7912,10 @@
       "description": "Rakhsh v0.2.0 AGPL-3.0 separate unmodified binary incl Shabdiz, panel-managed TOML/systemd profiles. All 23 carriers selectable, lanes/resume, Noise identities. Upstream web panel is not installed; local control socket only. Shabdiz needs exactly one UDP forward. Raw carriers need public IPv4 and CAP_NET_RAW."
     },
     {
+      "name": "VLESS Reverse 3x-ui",
+      "description": "Xray VLESS reverse proxy tunnel. Entry (Iran portal) provisions revers+user inbounds and routing rule; exit (foreign bridge) provisions VLESS outbound with reverse tag. Ports 8443/443 defaults only, editable with free-port suggestion. No sidecar."
+    },
+    {
       "name": "REALITY watch",
       "description": "Spare targets per REALITY inbound. Every 10 minutes the panel checks each watched target from this server; after 3 failed checks in a row, an inbound with auto switch on moves to the first spare that passes the same check and a real REALITY connection through a throwaway Xray server and client. Inbounds on nodes, and targets on this machine or the LAN (a bare port, a unix socket, a private address), are not checked."
     },
@@ -22198,6 +22202,422 @@
         ],
         "summary": "Entry speed/health test through tunnel; exit returns status detail.",
         "operationId": "post_panel_api_rakhsh_test_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/list": {
+      "get": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "List profiles with status. Secrets are never returned.",
+        "operationId": "get_panel_api_vlessReverse_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/env": {
+      "get": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Suggested free reverse/user ports and used-port owners.",
+        "operationId": "get_panel_api_vlessReverse_env",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/add": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Create profile from {spec, secret?} and provision inbounds/outbound/routing.",
+        "operationId": "post_panel_api_vlessReverse_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/update/{id}": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Update profile; port edits update provisioned pieces idempotently.",
+        "operationId": "post_panel_api_vlessReverse_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/del/{id}": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Delete profile and only its provisioned inbounds/outbound/rule.",
+        "operationId": "post_panel_api_vlessReverse_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/service/{id}/{action}": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Start, stop or restart profile provisioning.",
+        "operationId": "post_panel_api_vlessReverse_service_id_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/logs/{id}": {
+      "get": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Profile status lines, no secrets.",
+        "operationId": "get_panel_api_vlessReverse_logs_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/pairing/{id}": {
+      "get": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Export xuivrev1- pairing code from entry profile. Secret, no-store.",
+        "operationId": "get_panel_api_vlessReverse_pairing_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/clientLink/{id}": {
+      "get": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Export user inbound VLESS client link from entry profile. Secret, no-store.",
+        "operationId": "get_panel_api_vlessReverse_clientLink_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/import": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Decode pairing code into exit spec + secret preview, then call add to save.",
+        "operationId": "post_panel_api_vlessReverse_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/test/{id}": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Entry readiness or exit TCP reachability to entry reverse port.",
+        "operationId": "post_panel_api_vlessReverse_test_id",
         "parameters": [
           {
             "name": "id",

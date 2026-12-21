@@ -50,6 +50,11 @@ panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel and Rakhsh tu
 - **Rakhsh tunnels** — separate sidecar profiles with all 23
   carriers incl. Shabdiz, lanes/resume, Noise identities and
   pairing-code setup. Upstream web panel is not installed/exposed.
+- **VLESS Reverse 3x-ui** — Xray built-in reverse tunnel on the
+  Tunnels page: Iran entry provisions `revers` + `user` VLESS TLS
+  inbounds and routing, foreign exit provisions the reverse
+  outbound. Ports 8443/443 are defaults only (free ports suggested,
+  both editable), TCP/WS/XHTTP, Arvan CDN client fronting.
 
 IKEv2, OpenVPN and OpenConnect behave like normal panel inbounds: clients are
 managed in the panel (username = client ID, password = client
@@ -421,6 +426,18 @@ Rakhsh (incl. Shabdiz) is a separate program by its own authors
 (https://github.com/CluvexStudio/rakhsh), pinned v0.2.0 and run
 unmodified; see `NOTICE` and `licenses/rakhsh-LICENSE.txt`
 (AGPL-3.0).
+
+**VLESS Reverse 3x-ui:** no extra install (Xray built-in). Iran
+panel → Tunnels → VLESS Reverse 3x-ui → Create → role **Entry
+(Iran)**, entry host = Iran public IP/domain, transport TCP (or
+WS/XHTTP for CDN), reverse port **8443** and user port **443**
+(defaults only — if used, panel suggests free ports and both are
+editable), client address = Arvan edge domain, SNI/Host = your
+domain, TLS cert/key file paths on Iran server → Save → copy
+**pairing code**. Foreign panel → Tunnels → VLESS Reverse 3x-ui →
+Import → paste → Save. Open Iran TCP reverse+user ports (or Arvan
+origin ports). Client link button on Iran entry gives user config.
+Pairing code/client link contain UUIDs — private channel only.
 
 Backup note: panel DB export/import restores WatTunnel/Rakhsh
 profile rows/secrets; also back up `/etc/wattunnel` and

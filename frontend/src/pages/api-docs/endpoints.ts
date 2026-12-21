@@ -3493,6 +3493,70 @@ export const sections: readonly Section[] = [
   },
 
   {
+    id: 'vlessReverse',
+    title: 'VLESS Reverse 3x-ui',
+    description:
+      'Xray VLESS reverse proxy tunnel. Entry (Iran portal) provisions revers+user inbounds and routing rule; exit (foreign bridge) provisions VLESS outbound with reverse tag. Ports 8443/443 defaults only, editable with free-port suggestion. No sidecar.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/vlessReverse/list',
+        summary: 'List profiles with status. Secrets are never returned.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/vlessReverse/env',
+        summary: 'Suggested free reverse/user ports and used-port owners.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/add',
+        summary: 'Create profile from {spec, secret?} and provision inbounds/outbound/routing.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/update/:id',
+        summary: 'Update profile; port edits update provisioned pieces idempotently.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/del/:id',
+        summary: 'Delete profile and only its provisioned inbounds/outbound/rule.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/service/:id/:action',
+        summary: 'Start, stop or restart profile provisioning.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/vlessReverse/logs/:id',
+        summary: 'Profile status lines, no secrets.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/vlessReverse/pairing/:id',
+        summary: 'Export xuivrev1- pairing code from entry profile. Secret, no-store.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/vlessReverse/clientLink/:id',
+        summary: 'Export user inbound VLESS client link from entry profile. Secret, no-store.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/import',
+        summary: 'Decode pairing code into exit spec + secret preview, then call add to save.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/test/:id',
+        summary: 'Entry readiness or exit TCP reachability to entry reverse port.',
+      },
+    ],
+  },
+
+  {
     id: 'reality-watch',
     title: 'REALITY watch',
     description:
