@@ -137,6 +137,15 @@ _openapi:
         the router first, then edit the seeded LAN address-list.'
       url: '#download-a-mikrotik-routeros-client-script-rsc-for-one-client-of-an-ikev2-inbound-ipsec-profileproposalpolicy-grouptemplate-mode-config-peer-and-eap-mschapv2-identity-it-contains-the-client-password-in-cleartext-upload-and-import-the-ca-certificate-ikev2ca-on-the-router-first-then-edit-the-seeded-lan-address-list'
     - depth: 2
+      title: 'Download a Windows built-in IKEv2 setup script (.ps1) for one client of
+        an IKEv2 inbound. Run it in PowerShell as Administrator: it embeds the
+        panel CA and the client EAP username/password (cleartext, delete after
+        running), installs the CA into Local Machine Trusted Root, creates or
+        repairs the IKEv2 connection with EAP-MSCHAPv2 and Require encryption,
+        forces the AES256/SHA256/DH Group14 IPsec proposal Windows does not
+        offer by default (the policy-match error), and connects once.'
+      url: '#download-a-windows-built-in-ikev2-setup-script-ps1-for-one-client-of-an-ikev2-inbound-run-it-in-powershell-as-administrator-it-embeds-the-panel-ca-and-the-client-eap-usernamepassword-cleartext-delete-after-running-installs-the-ca-into-local-machine-trusted-root-creates-or-repairs-the-ikev2-connection-with-eap-mschapv2-and-require-encryption-forces-the-aes256sha256dh-group14-ipsec-proposal-windows-does-not-offer-by-default-the-policy-match-error-and-connects-once'
+    - depth: 2
       title: 'Download the panel IKEv2 CA certificate as ikev2-ca.crt (PEM) for manual
         client setup: Android native VPN, MikroTik RouterOS
         (/certificate/import), or Windows. Contains no password.'
@@ -407,6 +416,15 @@ _openapi:
           password in cleartext. Upload and import the CA certificate (ikev2CA)
           on the router first, then edit the seeded LAN address-list.'
         id: download-a-mikrotik-routeros-client-script-rsc-for-one-client-of-an-ikev2-inbound-ipsec-profileproposalpolicy-grouptemplate-mode-config-peer-and-eap-mschapv2-identity-it-contains-the-client-password-in-cleartext-upload-and-import-the-ca-certificate-ikev2ca-on-the-router-first-then-edit-the-seeded-lan-address-list
+      - content: 'Download a Windows built-in IKEv2 setup script (.ps1) for one client
+          of an IKEv2 inbound. Run it in PowerShell as Administrator: it embeds
+          the panel CA and the client EAP username/password (cleartext, delete
+          after running), installs the CA into Local Machine Trusted Root,
+          creates or repairs the IKEv2 connection with EAP-MSCHAPv2 and Require
+          encryption, forces the AES256/SHA256/DH Group14 IPsec proposal Windows
+          does not offer by default (the policy-match error), and connects
+          once.'
+        id: download-a-windows-built-in-ikev2-setup-script-ps1-for-one-client-of-an-ikev2-inbound-run-it-in-powershell-as-administrator-it-embeds-the-panel-ca-and-the-client-eap-usernamepassword-cleartext-delete-after-running-installs-the-ca-into-local-machine-trusted-root-creates-or-repairs-the-ikev2-connection-with-eap-mschapv2-and-require-encryption-forces-the-aes256sha256dh-group14-ipsec-proposal-windows-does-not-offer-by-default-the-policy-match-error-and-connects-once
       - content: 'Download the panel IKEv2 CA certificate as ikev2-ca.crt (PEM) for
           manual client setup: Android native VPN, MikroTik RouterOS
           (/certificate/import), or Windows. Contains no password.'
