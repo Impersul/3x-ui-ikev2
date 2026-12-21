@@ -54,7 +54,10 @@ panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel and Rakhsh tu
   Tunnels page: Iran entry provisions `revers` + `user` VLESS TLS
   inbounds and routing, foreign exit provisions the reverse
   outbound. Ports 8443/443 are defaults only (free ports suggested,
-  both editable), TCP/WS/XHTTP, Arvan CDN client fronting.
+  both editable), TCP/WS/XHTTP, Arvan CDN client fronting. Entry
+  TLS cert by DNS-01: Arvan API (auto-renew), manual TXT, transfer
+  code exported from the foreign panel, pasted PEM, or existing
+  cert/key paths.
 
 IKEv2, OpenVPN and OpenConnect behave like normal panel inbounds: clients are
 managed in the panel (username = client ID, password = client
@@ -433,11 +436,27 @@ panel → Tunnels → VLESS Reverse 3x-ui → Create → role **Entry
 WS/XHTTP for CDN), reverse port **8443** and user port **443**
 (defaults only — if used, panel suggests free ports and both are
 editable), client address = Arvan edge domain, SNI/Host = your
-domain, TLS cert/key file paths on Iran server → Save → copy
-**pairing code**. Foreign panel → Tunnels → VLESS Reverse 3x-ui →
-Import → paste → Save. Open Iran TCP reverse+user ports (or Arvan
-origin ports). Client link button on Iran entry gives user config.
-Pairing code/client link contain UUIDs — private channel only.
+domain → Save → copy **pairing code**. Foreign panel → Tunnels →
+VLESS Reverse 3x-ui → Import → paste → Save. Open Iran TCP
+reverse+user ports (or Arvan origin ports). Client link button on
+Iran entry gives user config. Pairing code/client link contain
+UUIDs — private channel only.
+
+Entry TLS cert (SSL section in the entry form), pick one:
+**Existing paths** — cert/key files already on the Iran server.
+**DNS-01 Arvan API** — domain + email + Arvan API token (+ optional
+wildcard/zone) → Issue; panel creates the TXT record, fills
+cert/key paths, and auto-renews before expiry (token kept on the
+Iran server for renewal only). **Manual TXT** — Issue shows the TXT
+name/value; add it at your DNS provider, wait for propagation,
+click Verify; renew by hand the same way (Renew button). **Import
+transfer code** — on the foreign panel (any panel, no entry profile
+needed) click **Export cert bundle**, enter domain + cert/key paths
++ a password, copy the code; on the Iran entry form choose Import,
+paste code + password → Import fills the paths. **Paste PEM** —
+paste fullchain cert + private key directly. Transfer code contains
+the private key: private channel only, delete after import. Expiry
+date/days left/issuer show in the form and on the entry card.
 
 Backup note: panel DB export/import restores WatTunnel/Rakhsh
 profile rows/secrets; also back up `/etc/wattunnel` and

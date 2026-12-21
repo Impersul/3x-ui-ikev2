@@ -3553,6 +3553,42 @@ export const sections: readonly Section[] = [
         path: '/panel/api/vlessReverse/test/:id',
         summary: 'Entry readiness or exit TCP reachability to entry reverse port.',
       },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/ssl/issue',
+        summary:
+          'Issue entry TLS cert via DNS-01 {name, profileId?, domain, email, method: arvan|manual, arvanToken?, wildcard?, zone?}. Arvan creates TXT via API and auto-renews; manual returns pending-txt with txtRecords to add, then call ssl/verify. Token/secret, no-store.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/ssl/verify',
+        summary:
+          'Complete a pending manual DNS-01 order {name, profileId?} after the TXT record propagates. Returns issued certFile/keyFile/expiry/issuer.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/ssl/renew',
+        summary:
+          'Renew entry cert {name, profileId?}. Arvan renews immediately; manual returns pending-txt with fresh txtRecords for ssl/verify.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/ssl/import',
+        summary:
+          'Import cert {name, profileId?, domain, transferCode+password | certPem+keyPem} onto this server. Returns issued certFile/keyFile/expiry/issuer. Secret, no-store.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/ssl/export',
+        summary:
+          'Export cert/key already on this server {domain, certFile, keyFile, password, profileId?} as encrypted transfer code {code, expiresAt} for ssl/import on the entry panel. Works on any panel. Secret, no-store.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vlessReverse/ssl/status',
+        summary:
+          'Entry cert status {name, profileId?}: domain, method, expiry, daysLeft, issuer, pending, txtRecords, certFile, keyFile.',
+      },
     ],
   },
 

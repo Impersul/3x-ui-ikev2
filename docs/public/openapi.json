@@ -22652,6 +22652,186 @@
         }
       }
     },
+    "/panel/api/vlessReverse/ssl/issue": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Issue entry TLS cert via DNS-01 {name, profileId?, domain, email, method: arvan|manual, arvanToken?, wildcard?, zone?}. Arvan creates TXT via API and auto-renews; manual returns pending-txt with txtRecords to add, then call ssl/verify. Token/secret, no-store.",
+        "operationId": "post_panel_api_vlessReverse_ssl_issue",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/ssl/verify": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Complete a pending manual DNS-01 order {name, profileId?} after the TXT record propagates. Returns issued certFile/keyFile/expiry/issuer.",
+        "operationId": "post_panel_api_vlessReverse_ssl_verify",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/ssl/renew": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Renew entry cert {name, profileId?}. Arvan renews immediately; manual returns pending-txt with fresh txtRecords for ssl/verify.",
+        "operationId": "post_panel_api_vlessReverse_ssl_renew",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/ssl/import": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Import cert {name, profileId?, domain, transferCode+password | certPem+keyPem} onto this server. Returns issued certFile/keyFile/expiry/issuer. Secret, no-store.",
+        "operationId": "post_panel_api_vlessReverse_ssl_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/ssl/export": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Export cert/key already on this server {domain, certFile, keyFile, password, profileId?} as encrypted transfer code {code, expiresAt} for ssl/import on the entry panel. Works on any panel. Secret, no-store.",
+        "operationId": "post_panel_api_vlessReverse_ssl_export",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/vlessReverse/ssl/status": {
+      "post": {
+        "tags": [
+          "VLESS Reverse 3x-ui"
+        ],
+        "summary": "Entry cert status {name, profileId?}: domain, method, expiry, daysLeft, issuer, pending, txtRecords, certFile, keyFile.",
+        "operationId": "post_panel_api_vlessReverse_ssl_status",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/realityWatch/list": {
       "get": {
         "tags": [

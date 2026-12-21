@@ -387,6 +387,7 @@ func (s *VlessReverseService) Create(spec *vlessreverse.Spec, sec *vlessreverse.
 	if err := s.checkPorts(spec, 0); err != nil {
 		return nil, err
 	}
+	s.adoptSSLFiles(spec, sec)
 	row := &model.VlessReverseProfile{Enabled: true}
 	if err := s.saveRow(row, spec, sec); err != nil {
 		return nil, fmt.Errorf("save vless reverse profile: %w", err)
@@ -419,6 +420,7 @@ func (s *VlessReverseService) Update(id int, spec *vlessreverse.Spec, sec *vless
 	if sec == nil || sec.ReverseUUID == "" || sec.UserUUID == "" {
 		sec = oldSec
 	}
+	s.adoptSSLFiles(spec, sec)
 	if err := s.checkPorts(spec, id); err != nil {
 		return nil, err
 	}
@@ -577,4 +579,5 @@ func (s *VlessReverseService) Reconcile() {
 			_ = s.saveRow(&rows[i], &spec, &sec)
 		}
 	}
+	s.startSSLAutoRenew()
 }

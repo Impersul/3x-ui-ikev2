@@ -25,6 +25,9 @@ const (
 
 var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
+// ValidProfileName reports whether name is a safe profile/managed-dir name.
+func ValidProfileName(name string) bool { return nameRe.MatchString(name) }
+
 // Spec is the panel-visible profile definition (no secrets).
 type Spec struct {
 	Name        string `json:"name"`
@@ -46,6 +49,14 @@ type Spec struct {
 	// TLS cert files on entry server for both inbounds.
 	CertFile string `json:"certFile,omitempty"`
 	KeyFile  string `json:"keyFile,omitempty"`
+	// SSL acquisition metadata (entry only). SslMethod:
+	// existing|arvan|manual|import|paste. Tokens/state never live
+	// here; encrypted blobs are in Secret / managed-dir files.
+	SslDomain  string `json:"sslDomain,omitempty"`
+	SslMethod  string `json:"sslMethod,omitempty"`
+	SslEmail   string `json:"sslEmail,omitempty"`
+	CertExpiry int64  `json:"certExpiry,omitempty"` // unix seconds
+	CertIssuer string `json:"certIssuer,omitempty"`
 	// ReverseTag is Xray reverse tag (default "test"-style per profile).
 	ReverseTag string `json:"reverseTag"`
 	// Provisioned inbound IDs on entry (ownership record).
@@ -54,9 +65,15 @@ type Spec struct {
 }
 
 // Secret holds UUIDs; never returned by list APIs or logged.
+// ArvanTokenEnc/AcmeStateEnc are AES-256-GCM blobs (base64) keyed by
+// the vlessreverse-ssl.key file; managed-dir files are the source of
+// truth, these are an optional mirror. Never returned or logged, and
+// stripped from pairing codes.
 type Secret struct {
-	ReverseUUID string `json:"reverseUuid"`
-	UserUUID    string `json:"userUuid"`
+	ReverseUUID   string `json:"reverseUuid"`
+	UserUUID      string `json:"userUuid"`
+	ArvanTokenEnc string `json:"arvanTokenEnc,omitempty"`
+	AcmeStateEnc  string `json:"acmeStateEnc,omitempty"`
 }
 
 func NewSecret() (*Secret, error) {
@@ -145,6 +162,12 @@ func (s *Spec) Validate() error {
 	if s.Role == RoleEntry && (s.CertFile == "" || s.KeyFile == "") {
 		return fmt.Errorf("certFile and keyFile are required on entry (TLS inbounds)")
 	}
+	switch s.SslMethod {
+	case "", "existing", "arvan", "manual", "import", "paste":
+	default:
+		return fmt.Errorf("sslMethod must be existing, arvan, manual, import or paste")
+	}
+	s.SslDomain = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(s.SslDomain, "*.")))
 	if !strings.HasPrefix(s.Path, "/") {
 		return fmt.Errorf("path must start with /")
 	}

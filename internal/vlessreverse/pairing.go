@@ -33,7 +33,13 @@ func EncodePairing(spec *Spec, sec *Secret) (string, error) {
 	if spec.Role != RoleEntry {
 		return "", fmt.Errorf("pairing code is generated on the entry (Iran) panel")
 	}
-	p := &Pairing{V: 1, Spec: spec, Secret: sec}
+	// Never ship SSL token/state blobs or entry cert metadata to exit.
+	specCopy := *spec
+	specCopy.SslDomain, specCopy.SslMethod, specCopy.SslEmail = "", "", ""
+	specCopy.CertExpiry, specCopy.CertIssuer = 0, ""
+	secCopy := *sec
+	secCopy.ArvanTokenEnc, secCopy.AcmeStateEnc = "", ""
+	p := &Pairing{V: 1, Spec: &specCopy, Secret: &secCopy}
 	p.Sum = p.checksum()
 	raw, err := json.Marshal(p)
 	if err != nil {
@@ -63,6 +69,9 @@ func DecodePairing(code, name string) (*Spec, *Secret, error) {
 	spec.Role = RoleExit
 	// Cert paths belong to entry server only.
 	spec.CertFile, spec.KeyFile = "", ""
+	spec.SslDomain, spec.SslMethod, spec.SslEmail = "", "", ""
+	spec.CertExpiry, spec.CertIssuer = 0, ""
+	p.Secret.ArvanTokenEnc, p.Secret.AcmeStateEnc = "", ""
 	if name != "" {
 		spec.Name = name
 	}

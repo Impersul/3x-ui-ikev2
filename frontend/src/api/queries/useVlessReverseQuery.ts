@@ -115,3 +115,108 @@ export async function importVlessReversePreview(
 export async function testVlessReverse(id: number) {
   return HttpUtil.post(`${BASE}/test/${id}`);
 }
+
+// --- SSL (DNS-01 issue / import / export) ---
+// Secrets (Arvan token, transfer password/code, PEM key) are sent once
+// over the panel session and never persisted in frontend state beyond
+// the open form; callers clear them after use.
+
+export type VlessReverseSslMethod = 'existing' | 'arvan' | 'manual' | 'import' | 'paste';
+
+export interface VlessReverseSslTxtRecord {
+  name: string;
+  value: string;
+}
+
+export interface VlessReverseSslResult {
+  status: 'issued' | 'pending-txt';
+  certFile?: string;
+  keyFile?: string;
+  expiry?: number;
+  issuer?: string;
+  txtRecords?: VlessReverseSslTxtRecord[];
+  domain?: string;
+  method?: string;
+}
+
+export interface VlessReverseSslStatus {
+  domain?: string;
+  method?: string;
+  expiry?: number;
+  daysLeft?: number;
+  issuer?: string;
+  pending?: boolean;
+  txtRecords?: VlessReverseSslTxtRecord[];
+  certFile?: string;
+  keyFile?: string;
+}
+
+export interface VlessReverseSslExportResult {
+  code: string;
+  expiresAt?: number;
+}
+
+async function sslPost<T>(path: string, payload: unknown): Promise<T> {
+  const msg = await HttpUtil.post(`${BASE}/ssl/${path}`, payload, {
+    ...JSON_HEADERS,
+    silent: true,
+  });
+  if (!msg?.success) throw new Error(msg?.msg || 'SSL request failed');
+  return msg.obj as T;
+}
+
+export function issueVlessReverseSsl(payload: {
+  name: string;
+  profileId?: number;
+  domain: string;
+  email: string;
+  method: 'arvan' | 'manual';
+  arvanToken?: string;
+  wildcard?: boolean;
+  zone?: string;
+}): Promise<VlessReverseSslResult> {
+  return sslPost('issue', payload);
+}
+
+export function verifyVlessReverseSsl(payload: {
+  name: string;
+  profileId?: number;
+}): Promise<VlessReverseSslResult> {
+  return sslPost('verify', payload);
+}
+
+export function renewVlessReverseSsl(payload: {
+  name: string;
+  profileId?: number;
+}): Promise<VlessReverseSslResult> {
+  return sslPost('renew', payload);
+}
+
+export function importVlessReverseSsl(payload: {
+  name: string;
+  profileId?: number;
+  domain: string;
+  transferCode?: string;
+  password?: string;
+  certPem?: string;
+  keyPem?: string;
+}): Promise<VlessReverseSslResult> {
+  return sslPost('import', payload);
+}
+
+export function exportVlessReverseSsl(payload: {
+  domain: string;
+  certFile: string;
+  keyFile: string;
+  password: string;
+  profileId?: number;
+}): Promise<VlessReverseSslExportResult> {
+  return sslPost('export', payload);
+}
+
+export function fetchVlessReverseSslStatus(payload: {
+  name: string;
+  profileId?: number;
+}): Promise<VlessReverseSslStatus> {
+  return sslPost('status', payload);
+}

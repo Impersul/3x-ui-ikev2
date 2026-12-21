@@ -1,7 +1,10 @@
 package controller
 
 import (
+	"context"
+	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/vlessreverse"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
@@ -28,6 +31,12 @@ func NewVlessReverseController(g *gin.RouterGroup) *VlessReverseController {
 	g.POST("/service/:id/:action", a.serviceAction)
 	g.POST("/import", a.importPreview)
 	g.POST("/test/:id", a.test)
+	g.POST("/ssl/issue", a.sslIssue)
+	g.POST("/ssl/verify", a.sslVerify)
+	g.POST("/ssl/renew", a.sslRenew)
+	g.POST("/ssl/import", a.sslImport)
+	g.POST("/ssl/export", a.sslExport)
+	g.POST("/ssl/status", a.sslStatus)
 	go a.svc.Reconcile()
 	return a
 }
@@ -187,4 +196,111 @@ func (a *VlessReverseController) test(c *gin.Context) {
 		return
 	}
 	jsonMsgObj(c, a.toast(c, "test"), result, nil)
+}
+
+// sslLongContext detaches long ACME issuance (DNS propagation +
+// validation can exceed the panel's 30s WriteTimeout) from the
+// request context and best-effort extends the write deadline. If the
+// response still times out, issuance completes server-side and the
+// frontend should poll /ssl/status.
+func sslLongContext(c *gin.Context) (context.Context, context.CancelFunc) {
+	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(8 * time.Minute))
+	return context.WithTimeout(context.Background(), 8*time.Minute)
+}
+
+// SSL endpoints: all no-store (tokens/codes/keys in transit).
+func (a *VlessReverseController) sslIssue(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var req service.VlessReverseSslIssueRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		jsonMsg(c, a.toast(c, "sslIssue"), err)
+		return
+	}
+	ctx, cancel := sslLongContext(c)
+	defer cancel()
+	result, err := a.svc.SslIssue(ctx, req)
+	if err != nil {
+		jsonMsg(c, a.toast(c, "sslIssue"), err)
+		return
+	}
+	jsonObj(c, result, nil)
+}
+
+func (a *VlessReverseController) sslVerify(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var req service.VlessReverseSslVerifyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		jsonMsg(c, a.toast(c, "sslVerify"), err)
+		return
+	}
+	ctx, cancel := sslLongContext(c)
+	defer cancel()
+	result, err := a.svc.SslVerify(ctx, req)
+	if err != nil {
+		jsonMsg(c, a.toast(c, "sslVerify"), err)
+		return
+	}
+	jsonObj(c, result, nil)
+}
+
+func (a *VlessReverseController) sslRenew(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var req service.VlessReverseSslRenewRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		jsonMsg(c, a.toast(c, "sslRenew"), err)
+		return
+	}
+	ctx, cancel := sslLongContext(c)
+	defer cancel()
+	result, err := a.svc.SslRenew(ctx, req)
+	if err != nil {
+		jsonMsg(c, a.toast(c, "sslRenew"), err)
+		return
+	}
+	jsonObj(c, result, nil)
+}
+
+func (a *VlessReverseController) sslImport(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var req service.VlessReverseSslImportRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		jsonMsg(c, a.toast(c, "sslImport"), err)
+		return
+	}
+	result, err := a.svc.SslImport(req)
+	if err != nil {
+		jsonMsg(c, a.toast(c, "sslImport"), err)
+		return
+	}
+	jsonObj(c, result, nil)
+}
+
+func (a *VlessReverseController) sslExport(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var req service.VlessReverseSslExportRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		jsonMsg(c, a.toast(c, "sslExport"), err)
+		return
+	}
+	result, err := a.svc.SslExport(req)
+	if err != nil {
+		jsonMsg(c, a.toast(c, "sslExport"), err)
+		return
+	}
+	jsonObj(c, result, nil)
+}
+
+func (a *VlessReverseController) sslStatus(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	var req service.VlessReverseSslStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		jsonMsg(c, a.toast(c, "sslStatus"), err)
+		return
+	}
+	result, err := a.svc.SslStatus(req)
+	if err != nil {
+		jsonMsg(c, a.toast(c, "sslStatus"), err)
+		return
+	}
+	jsonObj(c, result, nil)
 }

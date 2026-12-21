@@ -14,6 +14,7 @@ import {
   Row,
   Select,
   Space,
+  Switch,
   Tag,
   Typography,
   message,
@@ -29,22 +30,32 @@ import {
   PlusOutlined,
   PoweroffOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
   ShareAltOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 
 import {
+  exportVlessReverseSsl,
   fetchVlessReverseClientLink,
   fetchVlessReverseLogs,
   fetchVlessReversePairing,
+  fetchVlessReverseSslStatus,
   importVlessReversePreview,
+  importVlessReverseSsl,
+  issueVlessReverseSsl,
+  renewVlessReverseSsl,
   testVlessReverse,
   useVlessReverseEnvQuery,
   useVlessReverseMutations,
   useVlessReverseQuery,
+  verifyVlessReverseSsl,
   type VlessReverseRecord,
   type VlessReverseSecret,
   type VlessReverseSpec,
+  type VlessReverseSslMethod,
+  type VlessReverseSslResult,
+  type VlessReverseSslTxtRecord,
 } from '@/api/queries/useVlessReverseQuery';
 
 function defaultSpec(env?: {
@@ -66,8 +77,22 @@ function defaultSpec(env?: {
     path: '/',
     certFile: '',
     keyFile: '',
+    sslDomain: '',
+    sslMethod: 'existing',
+    sslEmail: '',
+    certExpiry: 0,
+    certIssuer: '',
     reverseTag: '',
   };
+}
+
+function sslStatusText(tk: (k: string) => string, expiry?: number, issuer?: string): string | null {
+  if (!expiry) return null;
+  const days = Math.max(0, Math.ceil((expiry * 1000 - Date.now()) / 86_400_000));
+  return tk('ssl.statusLine')
+    .replace('{date}', new Date(expiry * 1000).toLocaleDateString())
+    .replace('{days}', String(days))
+    .replace('{issuer}', issuer || '-');
 }
 
 export default function VlessReverseSection() {
@@ -91,20 +116,219 @@ export default function VlessReverseSection() {
   const [importCode, setImportCode] = useState('');
   const [importName, setImportName] = useState('vless-rev');
   const [logs, setLogs] = useState('');
+  // SSL form-only state. Secrets (token/passwords/PEM/code) live only
+  // while the form/modal is open and are cleared after each use/close.
+  const [sslBusy, setSslBusy] = useState('');
+  const [arvanToken, setArvanToken] = useState('');
+  const [sslWildcard, setSslWildcard] = useState(false);
+  const [sslZone, setSslZone] = useState('');
+  const [transferCode, setTransferCode] = useState('');
+  const [transferPassword, setTransferPassword] = useState('');
+  const [certPem, setCertPem] = useState('');
+  const [keyPem, setKeyPem] = useState('');
+  const [txtRecords, setTxtRecords] = useState<VlessReverseSslTxtRecord[]>([]);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportDomain, setExportDomain] = useState('');
+  const [exportCertFile, setExportCertFile] = useState('');
+  const [exportKeyFile, setExportKeyFile] = useState('');
+  const [exportPassword, setExportPassword] = useState('');
+  const [exportProfileId, setExportProfileId] = useState<number | undefined>(undefined);
+  const [exportCode, setExportCode] = useState('');
+  const [exportExpiresAt, setExportExpiresAt] = useState(0);
 
   const patch = (p: Partial<VlessReverseSpec>) => setSpec((s) => ({ ...s, ...p }));
+
+  const clearSslSecrets = () => {
+    setArvanToken('');
+    setTransferCode('');
+    setTransferPassword('');
+    setCertPem('');
+    setKeyPem('');
+  };
+  const resetSslForm = () => {
+    clearSslSecrets();
+    setSslWildcard(false);
+    setSslZone('');
+    setTxtRecords([]);
+  };
+
+  const applySslResult = (result: VlessReverseSslResult, issuedToast: string) => {
+    if (result.status === 'pending-txt') {
+      setTxtRecords(result.txtRecords ?? []);
+      messageApi.info(tk('ssl.pendingTxt'));
+      return;
+    }
+    setTxtRecords([]);
+    setSpec((s) => ({
+      ...s,
+      certFile: result.certFile ?? s.certFile,
+      keyFile: result.keyFile ?? s.keyFile,
+      sslDomain: result.domain ?? s.sslDomain,
+      sslMethod: (result.method as VlessReverseSslMethod | undefined) ?? s.sslMethod,
+      certExpiry: result.expiry ?? s.certExpiry,
+      certIssuer: result.issuer ?? s.certIssuer,
+    }));
+    messageApi.success(issuedToast);
+    refetch();
+  };
+
+  const sslError = (e: unknown) =>
+    messageApi.error(e instanceof Error && e.message ? e.message : tk('ssl.failed'));
+
+  const onSslIssue = async () => {
+    const method = spec.sslMethod === 'manual' ? 'manual' : 'arvan';
+    setSslBusy('issue');
+    try {
+      const result = await issueVlessReverseSsl({
+        name: spec.name,
+        profileId: editing?.id,
+        domain: spec.sslDomain ?? '',
+        email: spec.sslEmail ?? '',
+        method,
+        arvanToken: method === 'arvan' ? arvanToken : undefined,
+        wildcard: sslWildcard,
+        zone: method === 'arvan' && sslZone ? sslZone : undefined,
+      });
+      applySslResult(result, tk('ssl.issued'));
+    } catch (e) {
+      sslError(e);
+    } finally {
+      setArvanToken('');
+      setSslBusy('');
+    }
+  };
+  const onSslVerify = async () => {
+    setSslBusy('verify');
+    try {
+      applySslResult(
+        await verifyVlessReverseSsl({ name: spec.name, profileId: editing?.id }),
+        tk('ssl.issued'),
+      );
+    } catch (e) {
+      sslError(e);
+    } finally {
+      setSslBusy('');
+    }
+  };
+  const onSslRenew = async () => {
+    setSslBusy('renew');
+    try {
+      applySslResult(
+        await renewVlessReverseSsl({ name: spec.name, profileId: editing?.id }),
+        tk('ssl.issued'),
+      );
+    } catch (e) {
+      sslError(e);
+    } finally {
+      setSslBusy('');
+    }
+  };
+  const onSslImport = async () => {
+    setSslBusy('import');
+    try {
+      const result = await importVlessReverseSsl({
+        name: spec.name,
+        profileId: editing?.id,
+        domain: spec.sslDomain ?? '',
+        ...(spec.sslMethod === 'paste'
+          ? { certPem, keyPem }
+          : { transferCode: transferCode.trim(), password: transferPassword }),
+      });
+      applySslResult(result, tk('ssl.imported'));
+    } catch (e) {
+      sslError(e);
+    } finally {
+      clearSslSecrets();
+      setSslBusy('');
+    }
+  };
+  const onCardRenew = async (profile: VlessReverseRecord) => {
+    setBusy(`${profile.id}-ssl-renew`);
+    try {
+      const result = await renewVlessReverseSsl({ name: profile.name, profileId: profile.id });
+      if (result.status === 'pending-txt') {
+        // Manual TXT renewal: open the form so TXT + Verify are visible.
+        openEdit(profile);
+        setTxtRecords(result.txtRecords ?? []);
+        messageApi.info(tk('ssl.pendingTxt'));
+      } else {
+        messageApi.success(tk('ssl.issued'));
+        refetch();
+      }
+    } catch (e) {
+      sslError(e);
+    } finally {
+      setBusy('');
+    }
+  };
+  const openExport = () => {
+    const source = profiles.find((p) => p.spec.certFile);
+    setExportDomain(source?.spec.sslDomain ?? '');
+    setExportCertFile(source?.spec.certFile ?? '');
+    setExportKeyFile(source?.spec.keyFile ?? '');
+    setExportProfileId(source?.id);
+    setExportPassword('');
+    setExportCode('');
+    setExportExpiresAt(0);
+    setExportOpen(true);
+  };
+  const closeExport = () => {
+    setExportOpen(false);
+    setExportPassword('');
+    setExportCode('');
+    setExportExpiresAt(0);
+  };
+  const onExport = async () => {
+    setSslBusy('export');
+    try {
+      const result = await exportVlessReverseSsl({
+        domain: exportDomain,
+        certFile: exportCertFile,
+        keyFile: exportKeyFile,
+        password: exportPassword,
+        profileId: exportProfileId,
+      });
+      setExportCode(result.code);
+      setExportExpiresAt(result.expiresAt ?? 0);
+      messageApi.success(tk('ssl.exported'));
+    } catch (e) {
+      sslError(e);
+    } finally {
+      setExportPassword('');
+      setSslBusy('');
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
     setSpec(defaultSpec(env));
     setSecret(undefined);
+    resetSslForm();
     setFormOpen(true);
   };
   const openEdit = (profile: VlessReverseRecord) => {
     setEditing(profile);
     setSpec({ ...defaultSpec(env), ...profile.spec });
     setSecret(undefined);
+    resetSslForm();
     setFormOpen(true);
+    if (profile.spec.role === 'entry') {
+      // Surface a pending manual TXT order / fresh expiry if present.
+      fetchVlessReverseSslStatus({ name: profile.name, profileId: profile.id })
+        .then((status) => {
+          if (status.pending && status.txtRecords?.length) setTxtRecords(status.txtRecords);
+          setSpec((s) =>
+            s.name === profile.name
+              ? {
+                  ...s,
+                  certExpiry: status.expiry ?? s.certExpiry,
+                  certIssuer: status.issuer ?? s.certIssuer,
+                }
+              : s,
+          );
+        })
+        .catch(() => undefined);
+    }
   };
   const onSave = async () => {
     setSaving(true);
@@ -113,6 +337,7 @@ export default function VlessReverseSection() {
         ? await update({ id: editing.id, spec, secret })
         : await create({ spec, secret });
       if (msg?.success) {
+        clearSslSecrets();
         setFormOpen(false);
         messageApi.success(tk(editing ? 'toasts.update' : 'toasts.add'));
       }
@@ -196,6 +421,9 @@ export default function VlessReverseSection() {
       title={tk('title')}
       extra={
         <Space>
+          <Button icon={<SafetyCertificateOutlined aria-hidden />} onClick={openExport}>
+            {tk('ssl.export')}
+          </Button>
           <Button icon={<ImportOutlined aria-hidden />} onClick={() => setImportOpen(true)}>
             {tk('import')}
           </Button>
@@ -236,6 +464,13 @@ export default function VlessReverseSection() {
                         .replace('{reverse}', String(profile.spec.reversePort))
                         .replace('{user}', String(profile.spec.userPort))}
                     </Typography.Text>
+                    {profile.spec.role === 'entry' &&
+                      sslStatusText(tk, profile.spec.certExpiry, profile.spec.certIssuer) && (
+                        <Typography.Text type="secondary">
+                          {profile.spec.sslDomain ? `${profile.spec.sslDomain} · ` : ''}
+                          {sslStatusText(tk, profile.spec.certExpiry, profile.spec.certIssuer)}
+                        </Typography.Text>
+                      )}
                     <Space wrap>
                       {profile.enabled ? (
                         <Button
@@ -297,6 +532,19 @@ export default function VlessReverseSection() {
                           {tk('clientLink')}
                         </Button>
                       )}
+                      {profile.spec.role === 'entry' &&
+                        (profile.spec.certExpiry ||
+                          profile.spec.sslMethod === 'arvan' ||
+                          profile.spec.sslMethod === 'manual') && (
+                          <Button
+                            size="small"
+                            icon={<SafetyCertificateOutlined aria-hidden />}
+                            loading={busy === `${profile.id}-ssl-renew`}
+                            onClick={() => onCardRenew(profile)}
+                          >
+                            {tk('ssl.renew')}
+                          </Button>
+                        )}
                       <Button
                         size="small"
                         icon={<FileTextOutlined aria-hidden />}
@@ -324,7 +572,10 @@ export default function VlessReverseSection() {
       <Modal
         open={formOpen}
         title={tk('formTitle')}
-        onCancel={() => setFormOpen(false)}
+        onCancel={() => {
+          clearSslSecrets();
+          setFormOpen(false);
+        }}
         onOk={onSave}
         confirmLoading={saving}
         width={720}
@@ -405,10 +656,213 @@ export default function VlessReverseSection() {
             <Col span={12}>{textField('path', 'path', '/')}</Col>
           </Row>
           {spec.role === 'entry' && (
-            <Row gutter={12}>
-              <Col span={12}>{textField('certFile', 'certFile', '/etc/x-ui/cert.pem')}</Col>
-              <Col span={12}>{textField('keyFile', 'keyFile', '/etc/x-ui/key.pem')}</Col>
-            </Row>
+            <Card size="small" title={tk('ssl.title')}>
+              <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                <Row gutter={12}>
+                  <Col span={12}>{textField('ssl.domain', 'sslDomain', 'example.com')}</Col>
+                  <Col span={12}>
+                    <Typography.Text>{tk('ssl.method')}</Typography.Text>
+                    <Select
+                      style={{ width: '100%' }}
+                      aria-label={tk('ssl.method')}
+                      value={spec.sslMethod ?? 'existing'}
+                      options={[
+                        { value: 'existing', label: tk('ssl.methodExisting') },
+                        { value: 'arvan', label: tk('ssl.methodArvan') },
+                        { value: 'manual', label: tk('ssl.methodManual') },
+                        { value: 'import', label: tk('ssl.methodImport') },
+                        { value: 'paste', label: tk('ssl.methodPaste') },
+                      ]}
+                      onChange={(v: VlessReverseSslMethod) => patch({ sslMethod: v })}
+                    />
+                  </Col>
+                </Row>
+                {spec.sslMethod === 'existing' && (
+                  <Typography.Text type="secondary">{tk('ssl.existingHint')}</Typography.Text>
+                )}
+                {(spec.sslMethod === 'arvan' || spec.sslMethod === 'manual') && (
+                  <>
+                    <Row gutter={12}>
+                      <Col span={12}>{textField('ssl.email', 'sslEmail', 'admin@example.com')}</Col>
+                      <Col span={12}>
+                        <Typography.Text>{tk('ssl.wildcard')}</Typography.Text>
+                        <div>
+                          <Switch
+                            aria-label={tk('ssl.wildcard')}
+                            checked={sslWildcard}
+                            onChange={setSslWildcard}
+                          />
+                        </div>
+                      </Col>
+                    </Row>
+                    {spec.sslMethod === 'arvan' && (
+                      <Row gutter={12}>
+                        <Col span={12}>
+                          <Typography.Text>{tk('ssl.arvanToken')}</Typography.Text>
+                          <Input.Password
+                            aria-label={tk('ssl.arvanToken')}
+                            autoComplete="off"
+                            value={arvanToken}
+                            onChange={(e) => setArvanToken(e.target.value)}
+                          />
+                        </Col>
+                        <Col span={12}>
+                          <Typography.Text>{tk('ssl.zone')}</Typography.Text>
+                          <Input
+                            aria-label={tk('ssl.zone')}
+                            value={sslZone}
+                            placeholder="example.com"
+                            onChange={(e) => setSslZone(e.target.value)}
+                          />
+                        </Col>
+                      </Row>
+                    )}
+                    <Typography.Text type="secondary">
+                      {spec.sslMethod === 'arvan' ? tk('ssl.arvanTokenHint') + ' ' : ''}
+                      {tk('ssl.autoRenewHint')}
+                    </Typography.Text>
+                    <Space wrap>
+                      <Button
+                        icon={<SafetyCertificateOutlined aria-hidden />}
+                        loading={sslBusy === 'issue'}
+                        onClick={onSslIssue}
+                      >
+                        {tk('ssl.issue')}
+                      </Button>
+                      {txtRecords.length > 0 && (
+                        <Button type="primary" loading={sslBusy === 'verify'} onClick={onSslVerify}>
+                          {tk('ssl.verify')}
+                        </Button>
+                      )}
+                    </Space>
+                  </>
+                )}
+                {txtRecords.length > 0 && (
+                  <Space direction="vertical" style={{ width: '100%' }}>
+                    <Alert
+                      type="warning"
+                      showIcon
+                      message={tk('ssl.txtTitle')}
+                      description={tk('ssl.txtHint')}
+                    />
+                    {txtRecords.map((record) => (
+                      <Space
+                        key={`${record.name}-${record.value}`}
+                        direction="vertical"
+                        style={{ width: '100%' }}
+                      >
+                        <Space.Compact style={{ width: '100%' }}>
+                          <Input
+                            aria-label={tk('ssl.txtName')}
+                            readOnly
+                            value={record.name}
+                            addonBefore={tk('ssl.txtName')}
+                          />
+                          <Button
+                            icon={<CopyOutlined aria-hidden />}
+                            onClick={() => copy(record.name)}
+                          >
+                            {tk('copy')}
+                          </Button>
+                        </Space.Compact>
+                        <Space.Compact style={{ width: '100%' }}>
+                          <Input
+                            aria-label={tk('ssl.txtValue')}
+                            readOnly
+                            value={record.value}
+                            addonBefore={tk('ssl.txtValue')}
+                          />
+                          <Button
+                            icon={<CopyOutlined aria-hidden />}
+                            onClick={() => copy(record.value)}
+                          >
+                            {tk('copy')}
+                          </Button>
+                        </Space.Compact>
+                      </Space>
+                    ))}
+                    {spec.sslMethod !== 'arvan' && spec.sslMethod !== 'manual' && (
+                      <Button type="primary" loading={sslBusy === 'verify'} onClick={onSslVerify}>
+                        {tk('ssl.verify')}
+                      </Button>
+                    )}
+                  </Space>
+                )}
+                {spec.sslMethod === 'import' && (
+                  <>
+                    <Typography.Text type="secondary">{tk('ssl.importHint')}</Typography.Text>
+                    <Typography.Text>{tk('ssl.transferCode')}</Typography.Text>
+                    <Input.TextArea
+                      aria-label={tk('ssl.transferCode')}
+                      rows={4}
+                      value={transferCode}
+                      onChange={(e) => setTransferCode(e.target.value)}
+                    />
+                    <Typography.Text>{tk('ssl.transferPassword')}</Typography.Text>
+                    <Input.Password
+                      aria-label={tk('ssl.transferPassword')}
+                      autoComplete="off"
+                      value={transferPassword}
+                      onChange={(e) => setTransferPassword(e.target.value)}
+                    />
+                    <Button
+                      icon={<ImportOutlined aria-hidden />}
+                      loading={sslBusy === 'import'}
+                      onClick={onSslImport}
+                    >
+                      {tk('ssl.import')}
+                    </Button>
+                  </>
+                )}
+                {spec.sslMethod === 'paste' && (
+                  <>
+                    <Typography.Text type="secondary">{tk('ssl.pasteHint')}</Typography.Text>
+                    <Typography.Text>{tk('ssl.certPem')}</Typography.Text>
+                    <Input.TextArea
+                      aria-label={tk('ssl.certPem')}
+                      rows={4}
+                      value={certPem}
+                      onChange={(e) => setCertPem(e.target.value)}
+                    />
+                    <Typography.Text>{tk('ssl.keyPem')}</Typography.Text>
+                    <Input.TextArea
+                      aria-label={tk('ssl.keyPem')}
+                      rows={4}
+                      value={keyPem}
+                      onChange={(e) => setKeyPem(e.target.value)}
+                    />
+                    <Button
+                      icon={<ImportOutlined aria-hidden />}
+                      loading={sslBusy === 'import'}
+                      onClick={onSslImport}
+                    >
+                      {tk('ssl.import')}
+                    </Button>
+                  </>
+                )}
+                <Row gutter={12}>
+                  <Col span={12}>{textField('certFile', 'certFile', '/etc/x-ui/cert.pem')}</Col>
+                  <Col span={12}>{textField('keyFile', 'keyFile', '/etc/x-ui/key.pem')}</Col>
+                </Row>
+                {sslStatusText(tk, spec.certExpiry, spec.certIssuer) && (
+                  <Space wrap>
+                    <Typography.Text type="secondary">
+                      {sslStatusText(tk, spec.certExpiry, spec.certIssuer)}
+                    </Typography.Text>
+                    {editing && (
+                      <Button
+                        size="small"
+                        icon={<ReloadOutlined aria-hidden />}
+                        loading={sslBusy === 'renew'}
+                        onClick={onSslRenew}
+                      >
+                        {tk('ssl.renew')}
+                      </Button>
+                    )}
+                  </Space>
+                )}
+              </Space>
+            </Card>
           )}
         </Space>
       </Modal>
@@ -468,6 +922,104 @@ export default function VlessReverseSection() {
         ]}
       >
         <Input.TextArea aria-label={tk('clientLink')} rows={4} readOnly value={clientLink} />
+      </Modal>
+
+      <Modal
+        open={exportOpen}
+        title={tk('ssl.exportTitle')}
+        onCancel={closeExport}
+        footer={
+          exportCode
+            ? [
+                <Button
+                  key="copy"
+                  icon={<CopyOutlined aria-hidden />}
+                  onClick={() => copy(exportCode)}
+                >
+                  {tk('copy')}
+                </Button>,
+                <Button key="close" onClick={closeExport}>
+                  {tk('close')}
+                </Button>,
+              ]
+            : [
+                <Button key="cancel" onClick={closeExport}>
+                  {tk('close')}
+                </Button>,
+                <Button
+                  key="export"
+                  type="primary"
+                  icon={<SafetyCertificateOutlined aria-hidden />}
+                  loading={sslBusy === 'export'}
+                  onClick={onExport}
+                >
+                  {tk('ssl.export')}
+                </Button>,
+              ]
+        }
+      >
+        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+          <Alert type="info" showIcon message={tk('ssl.exportHint')} />
+          {exportCode ? (
+            <>
+              <Alert type="warning" showIcon message={tk('ssl.exportWarning')} />
+              <Typography.Text>{tk('ssl.exportCode')}</Typography.Text>
+              <Input.TextArea
+                aria-label={tk('ssl.exportCode')}
+                rows={5}
+                readOnly
+                value={exportCode}
+              />
+              {exportExpiresAt > 0 && (
+                <Typography.Text type="secondary">
+                  {tk('ssl.exportExpires').replace(
+                    '{date}',
+                    new Date(exportExpiresAt * 1000).toLocaleString(),
+                  )}
+                </Typography.Text>
+              )}
+            </>
+          ) : (
+            <>
+              <div>
+                <Typography.Text>{tk('ssl.domain')}</Typography.Text>
+                <Input
+                  aria-label={tk('ssl.domain')}
+                  value={exportDomain}
+                  placeholder="example.com"
+                  onChange={(e) => setExportDomain(e.target.value)}
+                />
+              </div>
+              <div>
+                <Typography.Text>{tk('certFile')}</Typography.Text>
+                <Input
+                  aria-label={tk('certFile')}
+                  value={exportCertFile}
+                  placeholder="/etc/x-ui/cert.pem"
+                  onChange={(e) => setExportCertFile(e.target.value)}
+                />
+              </div>
+              <div>
+                <Typography.Text>{tk('keyFile')}</Typography.Text>
+                <Input
+                  aria-label={tk('keyFile')}
+                  value={exportKeyFile}
+                  placeholder="/etc/x-ui/key.pem"
+                  onChange={(e) => setExportKeyFile(e.target.value)}
+                />
+              </div>
+              <div>
+                <Typography.Text>{tk('ssl.exportPassword')}</Typography.Text>
+                <Input.Password
+                  aria-label={tk('ssl.exportPassword')}
+                  autoComplete="off"
+                  value={exportPassword}
+                  onChange={(e) => setExportPassword(e.target.value)}
+                />
+              </div>
+            </>
+          )}
+        </Space>
       </Modal>
 
       <Modal
