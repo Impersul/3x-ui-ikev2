@@ -14,6 +14,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/exttunnel"
 	"github.com/mhsanaei/3x-ui/v3/internal/eztunnel"
 	"github.com/mhsanaei/3x-ui/v3/internal/goose"
+	"github.com/mhsanaei/3x-ui/v3/internal/nipo"
 	"github.com/mhsanaei/3x-ui/v3/internal/vlessreverse"
 )
 
@@ -168,6 +169,23 @@ func (s *VlessReverseService) usedPorts(excludeProfileID int, ownedInboundIDs ma
 			}
 			add(other.ReversePort, "vless reverse "+r.Name)
 			add(other.UserPort, "vless reverse "+r.Name)
+		}
+	}
+	var nipoRows []model.NipoProfile
+	if database.GetDB().Find(&nipoRows).Error == nil {
+		for _, r := range nipoRows {
+			if !r.Enabled {
+				continue
+			}
+			var other nipo.Spec
+			if json.Unmarshal([]byte(r.Spec), &other) != nil {
+				continue
+			}
+			other.Defaults()
+			for _, p := range other.ListenPorts() {
+				port, _ := strconv.Atoi(p[1])
+				add(port, "nipo "+r.Name)
+			}
 		}
 	}
 	return used

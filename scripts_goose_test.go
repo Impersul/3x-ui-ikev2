@@ -26,7 +26,7 @@ func TestScriptsGooseWiring(t *testing.T) {
 
 	contains("x-ui.sh", read("x-ui.sh"),
 		"34.${plain} GooseRelay",
-		"[0-37]",
+		"[0-38]",
 		"x-ui setup-goose",
 		`"setup-goose")`,
 		"setup_goose_for_lifecycle()",

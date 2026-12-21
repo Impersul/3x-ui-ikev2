@@ -2208,6 +2208,24 @@ setup_exttunnel() {
     return 0
 }
 
+# NipoVPN is an opt-in sidecar: XUI_INSTALL_NIPO=true (or already
+# installed binary) downloads the pinned upstream .deb with SHA256
+# verification via the x-ui script and extracts the binary only.
+setup_nipo() {
+    if [[ "${XUI_INSTALL_NIPO:-}" != "true" ]] && [[ ! -x /usr/local/bin/nipovpn ]]; then
+        echo -e "${yellow}NipoVPN not installed. Run 'x-ui' menu 38 or set XUI_INSTALL_NIPO=true to enable it.${plain}"
+        return 0
+    fi
+    if [[ ! -x /usr/bin/x-ui ]] || ! grep -Fq 'setup_nipo_for_lifecycle()' /usr/bin/x-ui; then
+        echo -e "${yellow}This release does not support NipoVPN setup. Skipping.${plain}"
+        return 0
+    fi
+    if ! /usr/bin/x-ui setup-nipo "${1:-install}"; then
+        echo -e "${yellow}NipoVPN setup did not finish. Use the NipoVPN menu (x-ui, option 38) to retry.${plain}"
+    fi
+    return 0
+}
+
 # EZTunnel is opt-in: XUI_INSTALL_EZTUNNEL=true (or an already installed
 # /usr/local/bin/eztunnel) downloads the pinned upstream binary with
 # SHA256 verification via the x-ui script. Failure only warns.
@@ -2692,6 +2710,7 @@ install_x-ui() {
     setup_openconnect install
     setup_exttunnel wattunnel install
     setup_exttunnel rakhsh install
+    setup_nipo install
 
     # Etckeeper compatibility
     if [ -d "/etc/.git" ]; then

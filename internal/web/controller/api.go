@@ -278,6 +278,9 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	NewExtTunnelController(api.Group("/wattunnel"), "wattunnel")
 	NewExtTunnelController(api.Group("/rakhsh"), "rakhsh")
 
+	// NipoVPN sidecar (Iran agent <-> foreign server, decoy HTTP)
+	NewNipoController(api.Group("/nipo"))
+
 	// VLESS Reverse 3x-ui (Iran portal <-> foreign bridge, Xray built-in)
 	NewVlessReverseController(api.Group("/vlessReverse"))
 

@@ -26,7 +26,7 @@ func TestScriptsOpenconnectWiring(t *testing.T) {
 
 	contains("x-ui.sh", read("x-ui.sh"),
 		"35.${plain} OpenConnect",
-		"[0-37]",
+		"[0-38]",
 		"x-ui setup-openconnect",
 		`"setup-openconnect")`,
 		"setup_openconnect_for_lifecycle()",

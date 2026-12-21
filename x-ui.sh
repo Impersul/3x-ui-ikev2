@@ -2968,6 +2968,125 @@ rakhsh_menu() {
     esac
 }
 
+# --- NipoVPN host setup ----------------------------------------------
+# Separate unmodified upstream binary (GPL-3.0) the panel drives per
+# profile (config /etc/nipo/profiles, units x-ui-nipo-NAME). Only the
+# binary is extracted from the pinned upstream .deb; its systemd
+# units, sample config and dashboard are NOT used. SHA256 verified.
+NIPO_VERSION="3.2.0"
+NIPO_SHA256_AMD64="1111dd6ccda9475e9ca0d4925fb62b7754cd1037cc0a24ad5a3e1d3e138459ab"
+NIPO_SHA256_ARM64="4c3d20ab53fa156c64a70743d789c9a2c76677da0274e7bd56953ce932886b3e"
+
+setup_nipo_for_lifecycle() {
+    local asset sha url dest confdir tmpdir extract data_tar
+    dest="/usr/local/bin/nipovpn"; confdir="/etc/nipo/profiles"
+    case "$(uname -m)" in
+        x86_64 | amd64) asset="nipovpn_${NIPO_VERSION}_amd64.deb"; sha="${NIPO_SHA256_AMD64}" ;;
+        aarch64 | arm64) asset="nipovpn_${NIPO_VERSION}_arm64.deb"; sha="${NIPO_SHA256_ARM64}" ;;
+        *) echo -e "${red}NipoVPN has no panel build for $(uname -m); only x86_64 and aarch64 are supported.${plain}"; return 1 ;;
+    esac
+    url="https://github.com/MortezaBashsiz/nipovpn/releases/download/v${NIPO_VERSION}/${asset}"
+    tmpdir=$(mktemp -d) || return 1
+    echo -e "Downloading NipoVPN v${NIPO_VERSION} (${asset})..."
+    if ! curl -fsSL -o "${tmpdir}/${asset}" "${url}"; then
+        echo -e "${red}Download failed. Check network access to github.com.${plain}"
+        rm -rf "${tmpdir}"; return 1
+    fi
+    if ! echo "${sha}  ${tmpdir}/${asset}" | sha256sum -c - > /dev/null 2>&1; then
+        echo -e "${red}SHA256 verification failed for ${asset}; refusing to install.${plain}"
+        rm -rf "${tmpdir}"; return 1
+    fi
+    # Extract the binary only; never run the upstream package scripts.
+    extract="${tmpdir}/extract"; mkdir -p "${extract}"
+    if command -v dpkg-deb > /dev/null 2>&1; then
+        dpkg-deb -x "${tmpdir}/${asset}" "${extract}" 2> /dev/null
+    elif command -v ar > /dev/null 2>&1; then
+        (cd "${tmpdir}" && ar x "${asset}" 2> /dev/null)
+        data_tar=$(ls "${tmpdir}"/data.tar.* 2> /dev/null | head -n 1)
+        if [[ -n "${data_tar}" ]]; then
+            tar -xf "${data_tar}" -C "${extract}" 2> /dev/null
+        fi
+    fi
+    if [[ ! -f "${extract}/usr/bin/nipovpn" ]]; then
+        echo -e "${red}Could not extract usr/bin/nipovpn from ${asset} (need dpkg-deb or ar+tar).${plain}"
+        rm -rf "${tmpdir}"; return 1
+    fi
+    command install -m 0755 "${extract}/usr/bin/nipovpn" "${dest}"
+    rm -rf "${tmpdir}"
+    # Runtime dependency: libyaml-cpp (soname 0.8). Ubuntu 24.04 /
+    # Debian 13 ship libyaml-cpp0.8; older releases use 0.7.
+    if command -v ldd > /dev/null 2>&1 && ldd "${dest}" 2> /dev/null | grep -q "not found"; then
+        if command -v apt-get > /dev/null 2>&1; then
+            echo -e "Installing NipoVPN dependency libyaml-cpp..."
+            apt-get update -qq > /dev/null 2>&1
+            apt-get install -y libyaml-cpp0.8 > /dev/null 2>&1 \
+                || apt-get install -y libyaml-cpp0.7 > /dev/null 2>&1 \
+                || true
+        fi
+    fi
+    if [[ ! -x "${dest}" ]]; then
+        echo -e "${red}NipoVPN binary missing at ${dest} after install.${plain}"
+        return 1
+    fi
+    if command -v ldd > /dev/null 2>&1 && ldd "${dest}" 2> /dev/null | grep -q "not found"; then
+        echo -e "${red}NipoVPN installed but a shared library is missing:${plain}"
+        ldd "${dest}" 2> /dev/null | grep "not found"
+        echo -e "${yellow}Install libyaml-cpp0.8 (Ubuntu 24.04/Debian 13) or libyaml-cpp0.7 (older), then run x-ui menu 38 again.${plain}"
+        return 1
+    fi
+    # Verify the binary runs: no args prints usage and exits nonzero.
+    if ! "${dest}" 2>&1 | grep -qi "usage"; then
+        echo -e "${red}NipoVPN binary at ${dest} did not run as expected.${plain}"
+        return 1
+    fi
+    mkdir -p "${confdir}"
+    chmod 700 "$(dirname "${confdir}")" "${confdir}"
+    echo -e "${green}NipoVPN v${NIPO_VERSION} installed to ${dest}.${plain}"
+    echo -e "Create profiles in the panel: Tunnels page, NipoVPN section. Foreign exit: open its TCP server port (default 8448) in firewall / cloud security group. Iran entry dials the foreign IP directly."
+    return 0
+}
+
+nipo_status() {
+    if [[ -x /usr/local/bin/nipovpn ]]; then
+        echo -e "NipoVPN: ${green}installed${plain} (/usr/local/bin/nipovpn, pinned v${NIPO_VERSION})"
+    else
+        echo -e "NipoVPN: ${yellow}not installed${plain}"
+    fi
+    if command -v systemctl > /dev/null 2>&1; then
+        systemctl list-units 'x-ui-nipo-*.service' --no-pager 2>/dev/null | grep -E 'x-ui-nipo-.*\.service' || echo -e "No NipoVPN profile services yet."
+    fi
+}
+
+remove_nipo_host_config() {
+    local unit
+    if command -v systemctl > /dev/null 2>&1; then
+        for unit in $(systemctl list-unit-files 'x-ui-nipo-*.service' --no-legend 2>/dev/null | awk '{print $1}'); do
+            systemctl disable --now "${unit}" > /dev/null 2>&1
+            rm -f "/etc/systemd/system/${unit}"
+        done
+        systemctl daemon-reload > /dev/null 2>&1
+    fi
+    rm -f /usr/local/bin/nipovpn
+    echo -e "${green}NipoVPN binary and profile services removed. Configs kept; delete profiles in panel to remove rows.${plain}"
+}
+
+nipo_menu() {
+    echo -e "\n${green}\t1.${plain} Install / Update NipoVPN Binary (pinned v${NIPO_VERSION}, SHA256 verified)"
+    echo -e "${green}\t2.${plain} Status"
+    echo -e "${green}\t3.${plain} Remove NipoVPN Binary + Profile Services (keeps configs)"
+    echo -e "${green}\t0.${plain} Back to Main Menu"
+    read -rp "Choose an option: " choice
+    case "$choice" in
+        0) show_menu ;;
+        1) setup_nipo_for_lifecycle; nipo_menu ;;
+        2) nipo_status; nipo_menu ;;
+        3) confirm "Remove NipoVPN binary and stop all profile services?" "n"
+           if [[ $? == 0 ]]; then remove_nipo_host_config; fi
+           nipo_menu ;;
+        *) echo -e "${red}Invalid option. Please select a valid number.${plain}\n"; nipo_menu ;;
+    esac
+}
+
 firewall_menu() {
     echo -e "${green}\t1.${plain} ${green}Install${plain} Firewall"
     echo -e "${green}\t2.${plain} Port List [numbered]"
@@ -5633,6 +5752,7 @@ show_usage() {
 │  ${blue}x-ui setup-openconnect${plain}     - Setup OpenConnect host           │
 │  ${blue}x-ui setup-wattunnel${plain}       - Setup WatTunnel host             │
 │  ${blue}x-ui setup-rakhsh${plain}          - Setup Rakhsh host                │
+│  ${blue}x-ui setup-nipo${plain}            - Setup NipoVPN host               │
 │  ${blue}x-ui update${plain}                - Update                           │
 │  ${blue}x-ui update-dev${plain}            - Update to Dev channel (latest)   │
 │  ${blue}x-ui update-all-geofiles${plain}   - Update all geo files             │
@@ -5692,10 +5812,11 @@ show_menu() {
 │  ${green}35.${plain} OpenConnect (ocserv)                     │
 │  ${green}36.${plain} WatTunnel                                │
 │  ${green}37.${plain} Rakhsh                                   │
+│  ${green}38.${plain} NipoVPN                                  │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-37]: " num
+    echo && read -rp "Please enter your selection [0-38]: " num
 
     case "${num}" in
         0)
@@ -5812,8 +5933,11 @@ show_menu() {
         37)
             rakhsh_menu
             ;;
+        38)
+            nipo_menu
+            ;;
         *)
-            LOGE "Please enter the correct number [0-37]"
+            LOGE "Please enter the correct number [0-38]"
             ;;
     esac
 }
@@ -5876,6 +6000,9 @@ if [[ $# -gt 0 ]]; then
             ;;
         "setup-rakhsh")
             setup_exttunnel_for_lifecycle rakhsh
+            ;;
+        "setup-nipo")
+            setup_nipo_for_lifecycle
             ;;
         "update")
             check_install 0 && update 0

@@ -27,7 +27,7 @@ func TestScriptsExtTunnelWiring(t *testing.T) {
 	contains("x-ui.sh", read("x-ui.sh"),
 		"36.${plain} WatTunnel",
 		"37.${plain} Rakhsh",
-		"[0-37]",
+		"[0-38]",
 		"x-ui setup-wattunnel",
 		"x-ui setup-rakhsh",
 		`"setup-wattunnel")`,

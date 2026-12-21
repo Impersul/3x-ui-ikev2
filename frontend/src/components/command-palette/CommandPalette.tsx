@@ -100,6 +100,8 @@ export const PALETTE_KEYWORDS: Record<string, string[]> = {
     'wattunnel',
     'wat',
     'rakhsh',
+    'nipo',
+    'nipovpn',
     'vless reverse',
     'reverse',
     'shabdiz',

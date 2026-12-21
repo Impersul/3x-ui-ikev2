@@ -152,6 +152,9 @@ fi
 if [ "$XUI_ENABLE_RAKHSH" = "true" ]; then
     echo "XUI_ENABLE_RAKHSH=true: Rakhsh profiles need systemd (x-ui menu 37 on a normal host); they do not run in Docker" >&2
 fi
+if [ "$XUI_ENABLE_NIPO" = "true" ]; then
+    echo "XUI_ENABLE_NIPO=true: NipoVPN profiles need systemd (x-ui menu 38 on a normal host); they do not run in Docker" >&2
+fi
 
 # Run x-ui
 exec /app/x-ui

@@ -3363,6 +3363,93 @@ export const sections: readonly Section[] = [
   },
 
   {
+    id: 'nipo',
+    title: 'NipoVPN (decoy HTTP)',
+    description:
+      'NipoVPN v3.2.0 GPL-3.0 separate unmodified binary (extracted from pinned upstream .deb, SHA256 verified; dashboard not used). Exit profile (foreign) runs nipovpn server with per-user tokens and optional monthly limits; entry profile (Iran) runs nipovpn agent with localhost mixed/SOCKS5/HTTP proxy plus optional fixed TCP forward (default 2099 -> 127.0.0.1:2095). Defaults: AES-256-GCM on, TLS on, polling mode, direct tunnel selectable. Agent dials the foreign IPv4 directly: no CDN, whitelist shutdown = no. Pairing codes, tokens and agent exports are secrets (no-store).',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/nipo/list',
+        summary:
+          'List NipoVPN profiles with live health: service state, listen detail, forward state, RAM. Tokens are never returned.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/nipo/env',
+        summary: 'Whether the nipovpn binary is installed and the pinned version.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nipo/add',
+        summary:
+          'Create a profile from {spec, secret?}. Exit needs peerHost (own public IPv4/host) and users; entry needs peerHost (foreign IPv4/host, resolved to IPv4). Empty secret generates per-user tokens. Writes config 0600 + systemd unit x-ui-nipo-NAME and starts it. Port conflicts checked vs panel/inbounds/EZTunnel/Goose/WatTunnel/Rakhsh/VLESS Reverse/other Nipo.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nipo/update/:id',
+        summary:
+          'Update a profile (empty secret fields keep stored tokens per user), regenerate config/unit and restart.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nipo/del/:id',
+        summary: 'Stop and delete a profile, its unit, config, cert and forward.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nipo/service/:id/:action',
+        summary: 'Start, stop or restart a profile service (and its entry forward).',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' },
+          {
+            name: 'action',
+            in: 'path',
+            type: 'string',
+            enum: ['start', 'stop', 'restart'],
+            desc: 'Service action.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/nipo/logs/:id',
+        summary: 'Recent journal lines for the profile unit, secret-like tokens redacted.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/nipo/pairing/:id',
+        summary:
+          'Export the xuinipo1- pairing code from an exit profile for the entry panel. Query ?user=name picks the user (default first enabled). Contains the user secret token; treat as a credential.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nipo/import',
+        summary:
+          'Decode a xuinipo1- pairing code or upstream nipovpn:// link into an entry spec + secret preview, then call add to save.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nipo/export/:id',
+        summary:
+          'Export a ready PC agent config.yaml plus Android nipovpn:// link/QR payload (secret: user token, no-store). Body {user?, agentPort?}: exit profiles export for the chosen user; entry profiles use stored server/token. Device proxy defaults to 127.0.0.1:8080. Delete the file after import.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/nipo/test/:id',
+        summary:
+          'Real test: exit listen state, or entry SOCKS CONNECT to the forward target through the agent and foreign server.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+    ],
+  },
+
+  {
     id: 'wattunnel',
     title: 'WatTunnel tunnels',
     description:

@@ -62,6 +62,7 @@ services:
       # use x-ui menus 36/37 on a normal host.
       XUI_ENABLE_WATTUNNEL: "false"
       XUI_ENABLE_RAKHSH: "false"
+      XUI_ENABLE_NIPO: "false"
       # Memory tuning. The panel keeps RAM low via GOGC + periodic release; it no
       # longer sets a soft limit from total host RAM (no benefit, risks GC thrash).
       # XUI_GOGC: "75"              # lower = less RAM, slightly more CPU; GOGC env overrides

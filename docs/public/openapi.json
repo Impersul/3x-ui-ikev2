@@ -7904,6 +7904,10 @@
       "description": "GooseRelayVPN backup carrier: entry profile (Iran) runs goose-client with localhost SOCKS5 plus an optional fixed TCP forward, traffic goes through the user Google Apps Script deployment to the exit profile (foreign) goose-server. Separate unmodified MIT binaries, pinned. TCP only, about 20k Apps Script calls/day per Google account. Pairing codes, keys and deployment IDs are secrets."
     },
     {
+      "name": "NipoVPN (decoy HTTP)",
+      "description": "NipoVPN v3.2.0 GPL-3.0 separate unmodified binary (extracted from pinned upstream .deb, SHA256 verified; dashboard not used). Exit profile (foreign) runs nipovpn server with per-user tokens and optional monthly limits; entry profile (Iran) runs nipovpn agent with localhost mixed/SOCKS5/HTTP proxy plus optional fixed TCP forward (default 2099 -> 127.0.0.1:2095). Defaults: AES-256-GCM on, TLS on, polling mode, direct tunnel selectable. Agent dials the foreign IPv4 directly: no CDN, whitelist shutdown = no. Pairing codes, tokens and agent exports are secrets (no-store)."
+    },
+    {
       "name": "WatTunnel tunnels",
       "description": "WatTunnel v4.6.4 MIT separate unmodified binary, panel-managed YAML/systemd profiles. All carriers selectable incl icmp/udp-dns/tcp/tls/ws/wss/h2/grpc/gre/ipip/shaped/bonding/reverse. Upstream web panel and auto pairing are not used; generated config sets pairing false. Raw/shaped carriers need public IPv4, CAP_NET_RAW and IP-protocol firewall rules."
     },
@@ -21452,6 +21456,427 @@
         ],
         "summary": "Real test: exit healthz, or entry SOCKS CONNECT to the forward target through Apps Script (uses a little quota).",
         "operationId": "post_panel_api_goose_test_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/list": {
+      "get": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "List NipoVPN profiles with live health: service state, listen detail, forward state, RAM. Tokens are never returned.",
+        "operationId": "get_panel_api_nipo_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/env": {
+      "get": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Whether the nipovpn binary is installed and the pinned version.",
+        "operationId": "get_panel_api_nipo_env",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/add": {
+      "post": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Create a profile from {spec, secret?}. Exit needs peerHost (own public IPv4/host) and users; entry needs peerHost (foreign IPv4/host, resolved to IPv4). Empty secret generates per-user tokens. Writes config 0600 + systemd unit x-ui-nipo-NAME and starts it. Port conflicts checked vs panel/inbounds/EZTunnel/Goose/WatTunnel/Rakhsh/VLESS Reverse/other Nipo.",
+        "operationId": "post_panel_api_nipo_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/update/{id}": {
+      "post": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Update a profile (empty secret fields keep stored tokens per user), regenerate config/unit and restart.",
+        "operationId": "post_panel_api_nipo_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/del/{id}": {
+      "post": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Stop and delete a profile, its unit, config, cert and forward.",
+        "operationId": "post_panel_api_nipo_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/service/{id}/{action}": {
+      "post": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Start, stop or restart a profile service (and its entry forward).",
+        "operationId": "post_panel_api_nipo_service_id_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/logs/{id}": {
+      "get": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Recent journal lines for the profile unit, secret-like tokens redacted.",
+        "operationId": "get_panel_api_nipo_logs_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/pairing/{id}": {
+      "get": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Export the xuinipo1- pairing code from an exit profile for the entry panel. Query ?user=name picks the user (default first enabled). Contains the user secret token; treat as a credential.",
+        "operationId": "get_panel_api_nipo_pairing_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/import": {
+      "post": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Decode a xuinipo1- pairing code or upstream nipovpn:// link into an entry spec + secret preview, then call add to save.",
+        "operationId": "post_panel_api_nipo_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/export/{id}": {
+      "post": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Export a ready PC agent config.yaml plus Android nipovpn:// link/QR payload (secret: user token, no-store). Body {user?, agentPort?}: exit profiles export for the chosen user; entry profiles use stored server/token. Device proxy defaults to 127.0.0.1:8080. Delete the file after import.",
+        "operationId": "post_panel_api_nipo_export_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/nipo/test/{id}": {
+      "post": {
+        "tags": [
+          "NipoVPN (decoy HTTP)"
+        ],
+        "summary": "Real test: exit listen state, or entry SOCKS CONNECT to the forward target through the agent and foreign server.",
+        "operationId": "post_panel_api_nipo_test_id",
         "parameters": [
           {
             "name": "id",

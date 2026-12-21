@@ -55,6 +55,7 @@ import TunnelFormModal, { defaultSpec } from './TunnelFormModal';
 import GooseSection from './GooseSection';
 import ExtTunnelSection from './ExtTunnelSection';
 import VlessReverseSection from './VlessReverseSection';
+import NipoSection from './NipoSection';
 
 const STATE_COLORS: Record<string, string> = {
   healthy: 'success',
@@ -412,6 +413,7 @@ export default function TunnelsPage() {
                   <ExtTunnelSection kind="wattunnel" />
                   <ExtTunnelSection kind="rakhsh" />
                   <VlessReverseSection />
+                  <NipoSection />
                 </Space>
               )}
             </Spin>

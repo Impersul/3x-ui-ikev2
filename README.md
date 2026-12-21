@@ -1,7 +1,7 @@
 # 3x-ui-ikev2
 
 A personal fork of the 3X-UI panel that adds four inbounds, a
-panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel and Rakhsh tunnels the upstream panel does not have:
+panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel, Rakhsh and NipoVPN tunnels the upstream panel does not have:
 
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
   `.mobileconfig` profile, no app needed), Android (per-client
@@ -50,6 +50,14 @@ panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel and Rakhsh tu
 - **Rakhsh tunnels** — separate sidecar profiles with all 23
   carriers incl. Shabdiz, lanes/resume, Noise identities and
   pairing-code setup. Upstream web panel is not installed/exposed.
+- **NipoVPN tunnels** — decoy-HTTP sidecar profiles on the Tunnels
+  page: foreign exit (server, per-user tokens, optional monthly
+  limits) and Iran entry (agent, localhost mixed/SOCKS5/HTTP proxy
+  + fixed TCP forward 2099 → 2095), pairing-code setup, PC
+  `config.yaml` + Android `nipovpn://` link/QR export. Defaults:
+  AES-256-GCM on, TLS on, polling mode (direct tunnel selectable).
+  The agent dials the foreign IPv4 directly — no CDN, so it does
+  not survive a whitelist shutdown; CDN fronting is untested.
 - **VLESS Reverse 3x-ui** — Xray built-in reverse tunnel on the
   Tunnels page: Iran entry provisions `revers` + `user` VLESS TLS
   inbounds and routing, foreign exit provisions the reverse
@@ -85,10 +93,10 @@ subscriptions, multi-node, …) works as usual.
 ## Install
 
 Full install (panel + all extras: IKEv2, OpenVPN, OpenConnect,
-DNS Tunnel, EZTunnel, GooseRelay, WatTunnel, Rakhsh):
+DNS Tunnel, EZTunnel, GooseRelay, WatTunnel, Rakhsh, NipoVPN):
 
 ```bash
-XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true XUI_INSTALL_EZTUNNEL=true XUI_INSTALL_GOOSE=true XUI_INSTALL_WATTUNNEL=true XUI_INSTALL_RAKHSH=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
+XUI_INSTALL_STRONGSWAN=true XUI_INSTALL_OPENVPN=true XUI_INSTALL_OPENCONNECT=true XUI_INSTALL_DNSTUNNEL=true XUI_INSTALL_EZTUNNEL=true XUI_INSTALL_GOOSE=true XUI_INSTALL_WATTUNNEL=true XUI_INSTALL_RAKHSH=true XUI_INSTALL_NIPO=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
 Panel only:
@@ -151,6 +159,14 @@ SHA256-verified, to `/usr/local/bin/rakhsh`):
 XUI_INSTALL_RAKHSH=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
 ```
 
+Panel + NipoVPN (extracts pinned upstream nipovpn binary from its
+.deb, SHA256-verified, to `/usr/local/bin/nipovpn`; amd64/arm64;
+installs `libyaml-cpp0.8`/`0.7` dependency on Debian/Ubuntu):
+
+```bash
+XUI_INSTALL_NIPO=true bash <(curl -Ls https://raw.githubusercontent.com/Impersul/3x-ui-ikev2/main/install.sh)
+```
+
 The installer sets up IP forwarding (IKEv2/OpenVPN/OpenConnect) and opens the
 ports in UFW when UFW is already active. You still need to open the
 ports in your cloud firewall / security group yourself — note the
@@ -165,12 +181,13 @@ protocol, TCP vs UDP matters:
 | GooseRelay exit | **TCP** 8446 (or your chosen exit port) |
 | WatTunnel exit | carrier port **18443** TCP or UDP per carrier; ICMP/raw carriers need IP-protocol rules |
 | Rakhsh exit | carrier port **17000** TCP or UDP per carrier; raw/Shabdiz carriers need IP-protocol rules |
+| NipoVPN exit | **TCP** 8448 (or your chosen server port) |
 
 You can also install/repair/check the host side later from the `x-ui`
 menu: item **30** for IKEv2 (strongSwan), item **31** for OpenVPN,
 item **32** for DNS Tunnel, item **33** for EZTunnel, item **34**
 for GooseRelay, item **35** for OpenConnect, item **36** for
-WatTunnel, item **37** for Rakhsh.
+WatTunnel, item **37** for Rakhsh, item **38** for NipoVPN.
 
 In Docker, DNS Tunnel needs no extra device or capability: publish
 `53:53/udp` and `53:53/tcp` (commented examples in
@@ -429,6 +446,43 @@ Rakhsh (incl. Shabdiz) is a separate program by its own authors
 (https://github.com/CluvexStudio/rakhsh), pinned v0.2.0 and run
 unmodified; see `NOTICE` and `licenses/rakhsh-LICENSE.txt`
 (AGPL-3.0).
+
+**NipoVPN:** install binary on both servers (menu **38** or
+`XUI_INSTALL_NIPO=true`; Debian/Ubuntu amd64/arm64, `libyaml-cpp`
+dependency installed by the setup). Foreign panel → Tunnels →
+NipoVPN → Create → role **Foreign (exit / server)**, peer host =
+foreign public IPv4/hostname, server port **8448** (open **TCP
+8448** in firewall/security group), users e.g. `user1` with
+optional monthly limit `2GB`, AES on, TLS on, polling mode
+(direct tunnel off) → Save → **Pairing code** (pick user) → copy.
+Iran panel → Tunnels → NipoVPN → Import pairing code → paste →
+Save. Agent proxy is `127.0.0.1:10809` (mixed HTTP/SOCKS5, UDP
+included); forward **2099 → 127.0.0.1:2095** is on by default, so
+a client config copied from the foreign VLESS inbound works with
+address = Iran IP/domain, port **2099**, SNI/Host/path unchanged,
+beside EZTunnel/WatTunnel/Rakhsh. **Test** on the Iran profile
+proves agent → foreign → forward target. Settings AES/TLS/tunnel
+mode/traffic/fake URLs must match on both sides (pairing carries
+them). The agent dials the foreign IP directly (hostname is
+resolved to IPv4; `agent.serverIp` is IPv4 only): no CDN, so a
+whitelist shutdown still blocks it and CDN fronting is untested.
+Polling disguises best; direct tunnel is faster but only the
+first request is disguised — keep TLS on with it.
+
+PC/Android without the Iran panel: on the exit (or entry) profile
+click **PC / Android agent** → pick user → Generate. PC: download
+the NipoVPN client from the upstream releases, put `config.yaml`
+next to it, run `nipovpn agent config.yaml`, set app/browser proxy
+to `127.0.0.1:8080`. Android: install the NipoVPN app and import
+the `nipovpn://` link or scan the QR code. The config/link contain
+the secret user token — delete the file after import, never post
+it. Pairing code contains a user token too — private channel only.
+Upstream web dashboard is not installed/exposed.
+
+NipoVPN is a separate program by its own authors
+(https://github.com/MortezaBashsiz/nipovpn), pinned v3.2.0 and run
+unmodified; see `NOTICE` and `licenses/nipovpn-LICENSE.txt`
+(GPL-3.0).
 
 **VLESS Reverse 3x-ui:** no extra install (Xray built-in). Iran
 panel → Tunnels → VLESS Reverse 3x-ui → Create → role **Entry
