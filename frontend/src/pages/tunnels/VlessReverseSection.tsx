@@ -10,6 +10,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popover,
   Radio,
   Row,
   Select,
@@ -29,6 +30,7 @@ import {
   PlayCircleOutlined,
   PlusOutlined,
   PoweroffOutlined,
+  QuestionCircleOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
   ShareAltOutlined,
@@ -93,6 +95,35 @@ function sslStatusText(tk: (k: string) => string, expiry?: number, issuer?: stri
     .replace('{date}', new Date(expiry * 1000).toLocaleDateString())
     .replace('{days}', String(days))
     .replace('{issuer}', issuer || '-');
+}
+
+// Help icon beside a field label: hover on desktop, tap/click on mobile
+// (and keyboard-focusable button) opens a popover explaining the field.
+function HelpIcon({ ariaLabel, help }: { ariaLabel: string; help: string }) {
+  return (
+    <Popover
+      content={<div style={{ maxWidth: 320 }}>{help}</div>}
+      trigger={['hover', 'click']}
+      placement="top"
+    >
+      <Button
+        type="text"
+        size="small"
+        aria-label={ariaLabel}
+        icon={<QuestionCircleOutlined aria-hidden />}
+        style={{ height: 'auto', padding: '0 2px', lineHeight: 1 }}
+      />
+    </Popover>
+  );
+}
+
+function HelpLabel({ label, help, ariaLabel }: { label: string; help: string; ariaLabel: string }) {
+  return (
+    <Space size={2} align="center">
+      <Typography.Text>{label}</Typography.Text>
+      <HelpIcon ariaLabel={ariaLabel} help={help} />
+    </Space>
+  );
 }
 
 export default function VlessReverseSection() {
@@ -404,15 +435,34 @@ export default function VlessReverseSection() {
     messageApi.success(tk('copied'));
   };
 
-  const textField = (key: string, field: keyof VlessReverseSpec, placeholder = '') => (
+  const helpAria = (labelKey: string) => tk('help.aria').replace('{field}', tk(labelKey));
+  const helpLabel = (labelKey: string, helpKey: string) => (
+    <HelpLabel label={tk(labelKey)} help={tk(`help.${helpKey}`)} ariaLabel={helpAria(labelKey)} />
+  );
+  const helpIcon = (labelKey: string, helpKey: string) => (
+    <HelpIcon ariaLabel={helpAria(labelKey)} help={tk(`help.${helpKey}`)} />
+  );
+
+  const textField = (
+    key: string,
+    field: keyof VlessReverseSpec,
+    placeholder: string,
+    helpKey: string,
+    hintKey?: string,
+  ) => (
     <div>
-      <Typography.Text>{tk(key)}</Typography.Text>
+      {helpLabel(key, helpKey)}
       <Input
         aria-label={tk(key)}
         value={String(spec[field] ?? '')}
         placeholder={placeholder}
         onChange={(e) => patch({ [field]: e.target.value } as Partial<VlessReverseSpec>)}
       />
+      {hintKey && (
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+          {tk(`help.${hintKey}`)}
+        </Typography.Text>
+      )}
     </div>
   );
 
@@ -587,9 +637,9 @@ export default function VlessReverseSection() {
             message={spec.role === 'entry' ? tk('entryHint') : tk('exitHint')}
           />
           <Row gutter={12}>
-            <Col span={12}>{textField('name', 'name')}</Col>
+            <Col span={12}>{textField('name', 'name', 'vless-rev', 'name')}</Col>
             <Col span={12}>
-              <Typography.Text>{tk('role')}</Typography.Text>
+              {helpLabel('role', 'role')}
               <Radio.Group
                 aria-label={tk('role')}
                 value={spec.role}
@@ -602,9 +652,17 @@ export default function VlessReverseSection() {
             </Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}>{textField('entryHost', 'entryHost', 'entry.example.com')}</Col>
             <Col span={12}>
-              <Typography.Text>{tk('transport')}</Typography.Text>
+              {textField(
+                'entryHost',
+                'entryHost',
+                'user.yourdomain.com',
+                'entryHost',
+                'hintEntryHost',
+              )}
+            </Col>
+            <Col span={12}>
+              {helpLabel('transport', 'transport')}
               <Select
                 style={{ width: '100%' }}
                 aria-label={tk('transport')}
@@ -620,7 +678,7 @@ export default function VlessReverseSection() {
           </Row>
           <Row gutter={12}>
             <Col span={12}>
-              <Typography.Text>{tk('reversePort')}</Typography.Text>
+              {helpLabel('reversePort', 'reversePort')}
               <InputNumber
                 style={{ width: '100%' }}
                 min={1}
@@ -631,7 +689,7 @@ export default function VlessReverseSection() {
               />
             </Col>
             <Col span={12}>
-              <Typography.Text>{tk('userPort')}</Typography.Text>
+              {helpLabel('userPort', 'userPort')}
               <InputNumber
                 style={{ width: '100%' }}
                 min={1}
@@ -644,24 +702,47 @@ export default function VlessReverseSection() {
           </Row>
           <Typography.Text type="secondary">{tk('portsHint')}</Typography.Text>
           <Row gutter={12}>
-            <Col span={12}>{textField('userAddress', 'userAddress', 'edge.example.com')}</Col>
-            <Col span={12}>{textField('userSni', 'userSni')}</Col>
+            <Col span={12}>
+              {textField(
+                'userAddress',
+                'userAddress',
+                'snapp.ir',
+                'userAddress',
+                'hintUserAddress',
+              )}
+            </Col>
+            <Col span={12}>
+              {textField('userSni', 'userSni', 'user.yourdomain.com', 'userSni', 'hintUserSni')}
+            </Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}>{textField('reverseAddress', 'reverseAddress')}</Col>
-            <Col span={12}>{textField('reverseSni', 'reverseSni')}</Col>
+            <Col span={12}>
+              {textField('reverseAddress', 'reverseAddress', 'snapp.ir', 'reverseAddress')}
+            </Col>
+            <Col span={12}>
+              {textField('reverseSni', 'reverseSni', 'rev.yourdomain.com', 'reverseSni')}
+            </Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}>{textField('userHost', 'userHost')}</Col>
-            <Col span={12}>{textField('path', 'path', '/')}</Col>
+            <Col span={12}>
+              {textField('userHost', 'userHost', 'user.yourdomain.com', 'userHost')}
+            </Col>
+            <Col span={12}>{textField('path', 'path', '/live', 'path')}</Col>
+          </Row>
+          <Row gutter={12}>
+            <Col span={12}>
+              {textField('reverseTag', 'reverseTag', 'vlessrev-vless-rev', 'reverseTag')}
+            </Col>
           </Row>
           {spec.role === 'entry' && (
             <Card size="small" title={tk('ssl.title')}>
               <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 <Row gutter={12}>
-                  <Col span={12}>{textField('ssl.domain', 'sslDomain', 'example.com')}</Col>
                   <Col span={12}>
-                    <Typography.Text>{tk('ssl.method')}</Typography.Text>
+                    {textField('ssl.domain', 'sslDomain', 'yourdomain.com', 'sslDomain')}
+                  </Col>
+                  <Col span={12}>
+                    {helpLabel('ssl.method', 'sslMethod')}
                     <Select
                       style={{ width: '100%' }}
                       aria-label={tk('ssl.method')}
@@ -683,9 +764,11 @@ export default function VlessReverseSection() {
                 {(spec.sslMethod === 'arvan' || spec.sslMethod === 'manual') && (
                   <>
                     <Row gutter={12}>
-                      <Col span={12}>{textField('ssl.email', 'sslEmail', 'admin@example.com')}</Col>
                       <Col span={12}>
-                        <Typography.Text>{tk('ssl.wildcard')}</Typography.Text>
+                        {textField('ssl.email', 'sslEmail', 'admin@yourdomain.com', 'sslEmail')}
+                      </Col>
+                      <Col span={12}>
+                        {helpLabel('ssl.wildcard', 'sslWildcard')}
                         <div>
                           <Switch
                             aria-label={tk('ssl.wildcard')}
@@ -698,7 +781,7 @@ export default function VlessReverseSection() {
                     {spec.sslMethod === 'arvan' && (
                       <Row gutter={12}>
                         <Col span={12}>
-                          <Typography.Text>{tk('ssl.arvanToken')}</Typography.Text>
+                          {helpLabel('ssl.arvanToken', 'arvanToken')}
                           <Input.Password
                             aria-label={tk('ssl.arvanToken')}
                             autoComplete="off"
@@ -707,11 +790,11 @@ export default function VlessReverseSection() {
                           />
                         </Col>
                         <Col span={12}>
-                          <Typography.Text>{tk('ssl.zone')}</Typography.Text>
+                          {helpLabel('ssl.zone', 'arvanZone')}
                           <Input
                             aria-label={tk('ssl.zone')}
                             value={sslZone}
-                            placeholder="example.com"
+                            placeholder="yourdomain.com"
                             onChange={(e) => setSslZone(e.target.value)}
                           />
                         </Col>
@@ -730,9 +813,16 @@ export default function VlessReverseSection() {
                         {tk('ssl.issue')}
                       </Button>
                       {txtRecords.length > 0 && (
-                        <Button type="primary" loading={sslBusy === 'verify'} onClick={onSslVerify}>
-                          {tk('ssl.verify')}
-                        </Button>
+                        <Space size={2}>
+                          <Button
+                            type="primary"
+                            loading={sslBusy === 'verify'}
+                            onClick={onSslVerify}
+                          >
+                            {tk('ssl.verify')}
+                          </Button>
+                          {helpIcon('ssl.verify', 'txtVerify')}
+                        </Space>
                       )}
                     </Space>
                   </>
@@ -751,13 +841,9 @@ export default function VlessReverseSection() {
                         direction="vertical"
                         style={{ width: '100%' }}
                       >
+                        {helpLabel('ssl.txtName', 'txtName')}
                         <Space.Compact style={{ width: '100%' }}>
-                          <Input
-                            aria-label={tk('ssl.txtName')}
-                            readOnly
-                            value={record.name}
-                            addonBefore={tk('ssl.txtName')}
-                          />
+                          <Input aria-label={tk('ssl.txtName')} readOnly value={record.name} />
                           <Button
                             icon={<CopyOutlined aria-hidden />}
                             onClick={() => copy(record.name)}
@@ -765,13 +851,9 @@ export default function VlessReverseSection() {
                             {tk('copy')}
                           </Button>
                         </Space.Compact>
+                        {helpLabel('ssl.txtValue', 'txtValue')}
                         <Space.Compact style={{ width: '100%' }}>
-                          <Input
-                            aria-label={tk('ssl.txtValue')}
-                            readOnly
-                            value={record.value}
-                            addonBefore={tk('ssl.txtValue')}
-                          />
+                          <Input aria-label={tk('ssl.txtValue')} readOnly value={record.value} />
                           <Button
                             icon={<CopyOutlined aria-hidden />}
                             onClick={() => copy(record.value)}
@@ -782,23 +864,26 @@ export default function VlessReverseSection() {
                       </Space>
                     ))}
                     {spec.sslMethod !== 'arvan' && spec.sslMethod !== 'manual' && (
-                      <Button type="primary" loading={sslBusy === 'verify'} onClick={onSslVerify}>
-                        {tk('ssl.verify')}
-                      </Button>
+                      <Space size={2}>
+                        <Button type="primary" loading={sslBusy === 'verify'} onClick={onSslVerify}>
+                          {tk('ssl.verify')}
+                        </Button>
+                        {helpIcon('ssl.verify', 'txtVerify')}
+                      </Space>
                     )}
                   </Space>
                 )}
                 {spec.sslMethod === 'import' && (
                   <>
                     <Typography.Text type="secondary">{tk('ssl.importHint')}</Typography.Text>
-                    <Typography.Text>{tk('ssl.transferCode')}</Typography.Text>
+                    {helpLabel('ssl.transferCode', 'transferCode')}
                     <Input.TextArea
                       aria-label={tk('ssl.transferCode')}
                       rows={4}
                       value={transferCode}
                       onChange={(e) => setTransferCode(e.target.value)}
                     />
-                    <Typography.Text>{tk('ssl.transferPassword')}</Typography.Text>
+                    {helpLabel('ssl.transferPassword', 'transferPassword')}
                     <Input.Password
                       aria-label={tk('ssl.transferPassword')}
                       autoComplete="off"
@@ -817,14 +902,14 @@ export default function VlessReverseSection() {
                 {spec.sslMethod === 'paste' && (
                   <>
                     <Typography.Text type="secondary">{tk('ssl.pasteHint')}</Typography.Text>
-                    <Typography.Text>{tk('ssl.certPem')}</Typography.Text>
+                    {helpLabel('ssl.certPem', 'certPem')}
                     <Input.TextArea
                       aria-label={tk('ssl.certPem')}
                       rows={4}
                       value={certPem}
                       onChange={(e) => setCertPem(e.target.value)}
                     />
-                    <Typography.Text>{tk('ssl.keyPem')}</Typography.Text>
+                    {helpLabel('ssl.keyPem', 'keyPem')}
                     <Input.TextArea
                       aria-label={tk('ssl.keyPem')}
                       rows={4}
@@ -841,8 +926,22 @@ export default function VlessReverseSection() {
                   </>
                 )}
                 <Row gutter={12}>
-                  <Col span={12}>{textField('certFile', 'certFile', '/etc/x-ui/cert.pem')}</Col>
-                  <Col span={12}>{textField('keyFile', 'keyFile', '/etc/x-ui/key.pem')}</Col>
+                  <Col span={12}>
+                    {textField(
+                      'certFile',
+                      'certFile',
+                      '/etc/x-ui/vlessreverse-certs/vless-rev/fullchain.pem',
+                      'certFile',
+                    )}
+                  </Col>
+                  <Col span={12}>
+                    {textField(
+                      'keyFile',
+                      'keyFile',
+                      '/etc/x-ui/vlessreverse-certs/vless-rev/privkey.pem',
+                      'keyFile',
+                    )}
+                  </Col>
                 </Row>
                 {sslStatusText(tk, spec.certExpiry, spec.certIssuer) && (
                   <Space wrap>
@@ -875,17 +974,24 @@ export default function VlessReverseSection() {
       >
         <Space direction="vertical" style={{ width: '100%' }}>
           <Alert type="warning" showIcon message={tk('importHint')} />
-          <Input
-            aria-label={tk('name')}
-            value={importName}
-            onChange={(e) => setImportName(e.target.value)}
-          />
-          <Input.TextArea
-            aria-label={tk('import')}
-            rows={5}
-            value={importCode}
-            onChange={(e) => setImportCode(e.target.value)}
-          />
+          <div>
+            {helpLabel('name', 'importName')}
+            <Input
+              aria-label={tk('name')}
+              value={importName}
+              placeholder="vless-rev"
+              onChange={(e) => setImportName(e.target.value)}
+            />
+          </div>
+          <div>
+            {helpLabel('pairingTitle', 'importCode')}
+            <Input.TextArea
+              aria-label={tk('pairingTitle')}
+              rows={5}
+              value={importCode}
+              onChange={(e) => setImportCode(e.target.value)}
+            />
+          </div>
         </Space>
       </Modal>
 
@@ -904,7 +1010,10 @@ export default function VlessReverseSection() {
       >
         <Space direction="vertical" style={{ width: '100%' }}>
           <Alert type="warning" showIcon message={tk('pairingHint')} />
-          <Input.TextArea aria-label={tk('pairing')} rows={5} readOnly value={pairingCode} />
+          <div>
+            {helpLabel('pairingTitle', 'pairingCode')}
+            <Input.TextArea aria-label={tk('pairingTitle')} rows={5} readOnly value={pairingCode} />
+          </div>
         </Space>
       </Modal>
 
@@ -921,7 +1030,10 @@ export default function VlessReverseSection() {
           </Button>,
         ]}
       >
-        <Input.TextArea aria-label={tk('clientLink')} rows={4} readOnly value={clientLink} />
+        <div>
+          {helpLabel('clientLink', 'clientLink')}
+          <Input.TextArea aria-label={tk('clientLink')} rows={4} readOnly value={clientLink} />
+        </div>
       </Modal>
 
       <Modal
@@ -963,7 +1075,7 @@ export default function VlessReverseSection() {
           {exportCode ? (
             <>
               <Alert type="warning" showIcon message={tk('ssl.exportWarning')} />
-              <Typography.Text>{tk('ssl.exportCode')}</Typography.Text>
+              {helpLabel('ssl.exportCode', 'exportCode')}
               <Input.TextArea
                 aria-label={tk('ssl.exportCode')}
                 rows={5}
@@ -982,34 +1094,34 @@ export default function VlessReverseSection() {
           ) : (
             <>
               <div>
-                <Typography.Text>{tk('ssl.domain')}</Typography.Text>
+                {helpLabel('ssl.domain', 'exportDomain')}
                 <Input
                   aria-label={tk('ssl.domain')}
                   value={exportDomain}
-                  placeholder="example.com"
+                  placeholder="yourdomain.com"
                   onChange={(e) => setExportDomain(e.target.value)}
                 />
               </div>
               <div>
-                <Typography.Text>{tk('certFile')}</Typography.Text>
+                {helpLabel('certFile', 'exportCertFile')}
                 <Input
                   aria-label={tk('certFile')}
                   value={exportCertFile}
-                  placeholder="/etc/x-ui/cert.pem"
+                  placeholder="/etc/x-ui/vlessreverse-certs/vless-rev/fullchain.pem"
                   onChange={(e) => setExportCertFile(e.target.value)}
                 />
               </div>
               <div>
-                <Typography.Text>{tk('keyFile')}</Typography.Text>
+                {helpLabel('keyFile', 'exportKeyFile')}
                 <Input
                   aria-label={tk('keyFile')}
                   value={exportKeyFile}
-                  placeholder="/etc/x-ui/key.pem"
+                  placeholder="/etc/x-ui/vlessreverse-certs/vless-rev/privkey.pem"
                   onChange={(e) => setExportKeyFile(e.target.value)}
                 />
               </div>
               <div>
-                <Typography.Text>{tk('ssl.exportPassword')}</Typography.Text>
+                {helpLabel('ssl.exportPassword', 'exportPassword')}
                 <Input.Password
                   aria-label={tk('ssl.exportPassword')}
                   autoComplete="off"
