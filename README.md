@@ -1,7 +1,7 @@
 # 3x-ui-ikev2
 
 A personal fork of the 3X-UI panel that adds four inbounds, a
-panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel, Rakhsh and NipoVPN tunnels the upstream panel does not have:
+panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel, Rakhsh, NipoVPN and XDRIVE tunnels the upstream panel does not have:
 
 - **strongSwan IKEv2 inbound** — native VPN on iOS (per-client
   `.mobileconfig` profile, no app needed), Android (per-client
@@ -58,6 +58,15 @@ panel-to-panel tunnel page, a GooseRelay backup carrier, WatTunnel, Rakhsh and N
   AES-256-GCM on, TLS on, polling mode (direct tunnel selectable).
   The agent dials the foreign IPv4 directly — no CDN, so it does
   not survive a whitelist shutdown; CDN fronting is untested.
+- **XDRIVE tunnels** — Google Drive relay profiles on the Tunnels
+  page: client and server never connect directly, both poll the
+  same Drive folder, so the foreign IP is never dialled or exposed.
+  Foreign exit + Iran entry (forward 2100 → 2095), pairing-code
+  setup, PC/Android config export, in-form Google setup wizard.
+  Needs Xray **26.11.8+** (mux + VLESS encryption auto), a
+  dedicated Google account and your own Cloud project. Polling
+  latency: browsing/video fine, gaming/calls bad; Google
+  quota/request caps apply.
 - **VLESS Reverse 3x-ui** — Xray built-in reverse tunnel on the
   Tunnels page: Iran entry provisions `revers` + `user` VLESS TLS
   inbounds and routing, foreign exit provisions the reverse
@@ -484,6 +493,49 @@ NipoVPN is a separate program by its own authors
 unmodified; see `NOTICE` and `licenses/nipovpn-LICENSE.txt`
 (GPL-3.0).
 
+**XDRIVE (Google Drive relay):** no extra binary to install, but
+Xray must be **26.11.8 or newer** on both servers (the section
+warns when it is not; mux + VLESS encryption are set up
+automatically). Client and server never connect directly: both
+sides poll the same Google Drive folder, so the foreign IP is
+never dialled. Polling latency makes it fine for browsing/video
+and bad for gaming/calls, and Google quota/request caps can
+throttle or stop it.
+
+Use a **dedicated Google account** and your **own Cloud project**
+only — never a personal account: the required full Drive scope
+(`https://www.googleapis.com/auth/drive`) can read, write and
+delete every file in that account. Foreign panel → Tunnels →
+XDRIVE → Create → role **Foreign (exit)** and follow the Google
+wizard in the form: create/select your Cloud project, enable the
+Drive API, Google Auth Platform audience **External** and
+**Publish** the app to Production (in Testing the refresh token
+dies after 7 days), Data Access scope
+`https://www.googleapis.com/auth/drive`, Clients → Web
+application OAuth client with redirect URI
+`https://developers.google.com/oauthplayground`, then OAuth
+Playground with your own credentials (offline) to get the refresh
+token, and a new empty Drive folder (copy the folder ID from its
+URL). Paste client ID / client secret / refresh token / folder
+ID into the form → **Test Google credentials** → Save → **Pairing
+code** → copy. No firewall port is opened for XDRIVE (the exit
+port is fake and never listened on). Iran panel → Tunnels →
+XDRIVE → Import pairing code → paste → Save; forward
+**2100 → 127.0.0.1:2095** is on by default, so a client config
+copied from the foreign VLESS inbound works with address = Iran
+IP/domain, port **2100**, SNI/Host/path unchanged. **Test** on
+the Iran profile proves the Drive round-trip.
+
+PC/Android without the Iran panel: on the exit (or entry)
+profile click **PC / Android config** → pick PC or Android →
+Generate → download and follow the generated instructions (local
+SOCKS5 default `127.0.0.1:10808`). Android needs an app whose
+Xray core is 26.11.8+ with mux + VLESS encryption; older cores
+will not connect. The pairing code and exported config contain
+the Google credentials and tunnel secrets — panel-to-panel /
+private channel only, delete the file after import, never post
+them.
+
 **VLESS Reverse 3x-ui:** no extra install (Xray built-in). Iran
 panel → Tunnels → VLESS Reverse 3x-ui → Create → role **Entry
 (Iran)**, entry host = Iran public IP/domain, transport TCP (or
@@ -515,6 +567,9 @@ date/days left/issuer show in the form and on the entry card.
 Backup note: panel DB export/import restores WatTunnel/Rakhsh
 profile rows/secrets; also back up `/etc/wattunnel` and
 `/etc/rakhsh` with `/etc/x-ui` for generated configs/keys.
+XDRIVE secrets are encrypted with `xdrive.key` next to the panel
+DB — that key file must travel with the DB backup, or the stored
+Google credentials cannot be decrypted on the new server.
 
 ---
 

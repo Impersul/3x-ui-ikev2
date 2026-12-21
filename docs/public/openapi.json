@@ -7908,6 +7908,10 @@
       "description": "NipoVPN v3.2.0 GPL-3.0 separate unmodified binary (extracted from pinned upstream .deb, SHA256 verified; dashboard not used). Exit profile (foreign) runs nipovpn server with per-user tokens and optional monthly limits; entry profile (Iran) runs nipovpn agent with localhost mixed/SOCKS5/HTTP proxy plus optional fixed TCP forward (default 2099 -> 127.0.0.1:2095). Defaults: AES-256-GCM on, TLS on, polling mode, direct tunnel selectable. Agent dials the foreign IPv4 directly: no CDN, whitelist shutdown = no. Pairing codes, tokens and agent exports are secrets (no-store)."
     },
     {
+      "name": "XDRIVE (Google Drive relay)",
+      "description": "XDRIVE relays VLESS traffic through a shared Google Drive folder: client and server never connect directly, both poll the same folder, so the foreign IP is never dialled. Needs Xray >= 26.11.8, mux + VLESS encryption (auto). Exit profile (foreign) + entry profile (Iran, forward default 2100 -> 127.0.0.1:2095), pairing-code setup, PC/Android config export. Polling latency: browsing/video fine, gaming/calls bad; Google quota/request caps apply. Dedicated Google account + own Cloud project required: full Drive scope (https://www.googleapis.com/auth/drive), consent app must be Published (Testing refresh token dies after 7 days). Pairing codes, Google credentials and exports are secrets (no-store)."
+    },
+    {
       "name": "WatTunnel tunnels",
       "description": "WatTunnel v4.6.4 MIT separate unmodified binary, panel-managed YAML/systemd profiles. All carriers selectable incl icmp/udp-dns/tcp/tls/ws/wss/h2/grpc/gre/ipip/shaped/bonding/reverse. Upstream web panel and auto pairing are not used; generated config sets pairing false. Raw/shaped carriers need public IPv4, CAP_NET_RAW and IP-protocol firewall rules."
     },
@@ -21877,6 +21881,457 @@
         ],
         "summary": "Real test: exit listen state, or entry SOCKS CONNECT to the forward target through the agent and foreign server.",
         "operationId": "post_panel_api_nipo_test_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/list": {
+      "get": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "List XDRIVE profiles with live health (healthy/detail/service), hasSecrets and Xray version/ok. Secrets are never returned.",
+        "operationId": "get_panel_api_xdrive_list",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/env": {
+      "get": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Suggested forward/exit ports, used ports, and Xray version/ok/detail vs the minimum Xray version (26.11.8).",
+        "operationId": "get_panel_api_xdrive_env",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/add": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Create a profile from {spec, secret?}. Exit needs folderId + Google clientId/clientSecret/refreshToken; entry normally comes from import. Exit port is fake and never opened. Port conflicts checked vs panel/inbounds/other tunnels.",
+        "operationId": "post_panel_api_xdrive_add",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/update/{id}": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Update a profile (name and role immutable; empty secret fields keep stored values) and restart it.",
+        "operationId": "post_panel_api_xdrive_update_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/del/{id}": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Stop and delete a profile and its generated inbounds/outbound.",
+        "operationId": "post_panel_api_xdrive_del_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/service/{id}/{action}": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Start, stop or restart a profile.",
+        "operationId": "post_panel_api_xdrive_service_id_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "description": "Service action.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "restart"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/logs/{id}": {
+      "get": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Recent log lines for the profile, secret-like tokens redacted.",
+        "operationId": "get_panel_api_xdrive_logs_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/pairing/{id}": {
+      "get": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Export the xuixdrv1- pairing code from an exit profile for the entry panel. Contains Google credentials and tunnel secrets; panel-to-panel only, treat as a credential.",
+        "operationId": "get_panel_api_xdrive_pairing_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/import": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Decode a xuixdrv1- pairing code into an entry spec + secret preview (body {code, name?}), then call add to save.",
+        "operationId": "post_panel_api_xdrive_import",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/test/{id}": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Real test through the Drive folder; returns a message plus detail string.",
+        "operationId": "post_panel_api_xdrive_test_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Profile ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/testCredentials": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Test Google credentials (body {clientId, clientSecret, refreshToken, folderId, profileId?}; empty secret fields with profileId use stored values). Returns {ok, folderName, detail}; ok:false on credential failure.",
+        "operationId": "post_panel_api_xdrive_testCredentials",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/xdrive/pcConfig/{id}": {
+      "post": {
+        "tags": [
+          "XDRIVE (Google Drive relay)"
+        ],
+        "summary": "Export a ready PC/Android Xray config (secret: Google credentials + tunnel secrets, no-store). Body {kind: pc|android, socksPort?} (SOCKS default 10808). Returns {fileName, content, instructions}. Android needs an app core >= 26.11.8 with mux + VLESS encryption. Delete the file after import.",
+        "operationId": "post_panel_api_xdrive_pcConfig_id",
         "parameters": [
           {
             "name": "id",

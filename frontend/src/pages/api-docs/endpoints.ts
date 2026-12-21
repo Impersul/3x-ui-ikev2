@@ -3450,6 +3450,99 @@ export const sections: readonly Section[] = [
   },
 
   {
+    id: 'xdrive',
+    title: 'XDRIVE (Google Drive relay)',
+    description:
+      'XDRIVE relays VLESS traffic through a shared Google Drive folder: client and server never connect directly, both poll the same folder, so the foreign IP is never dialled. Needs Xray >= 26.11.8, mux + VLESS encryption (auto). Exit profile (foreign) + entry profile (Iran, forward default 2100 -> 127.0.0.1:2095), pairing-code setup, PC/Android config export. Polling latency: browsing/video fine, gaming/calls bad; Google quota/request caps apply. Dedicated Google account + own Cloud project required: full Drive scope (https://www.googleapis.com/auth/drive), consent app must be Published (Testing refresh token dies after 7 days). Pairing codes, Google credentials and exports are secrets (no-store).',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/xdrive/list',
+        summary:
+          'List XDRIVE profiles with live health (healthy/detail/service), hasSecrets and Xray version/ok. Secrets are never returned.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/xdrive/env',
+        summary:
+          'Suggested forward/exit ports, used ports, and Xray version/ok/detail vs the minimum Xray version (26.11.8).',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/add',
+        summary:
+          'Create a profile from {spec, secret?}. Exit needs folderId + Google clientId/clientSecret/refreshToken; entry normally comes from import. Exit port is fake and never opened. Port conflicts checked vs panel/inbounds/other tunnels.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/update/:id',
+        summary:
+          'Update a profile (name and role immutable; empty secret fields keep stored values) and restart it.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/del/:id',
+        summary: 'Stop and delete a profile and its generated inbounds/outbound.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/service/:id/:action',
+        summary: 'Start, stop or restart a profile.',
+        params: [
+          { name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' },
+          {
+            name: 'action',
+            in: 'path',
+            type: 'string',
+            enum: ['start', 'stop', 'restart'],
+            desc: 'Service action.',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/xdrive/logs/:id',
+        summary: 'Recent log lines for the profile, secret-like tokens redacted.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/xdrive/pairing/:id',
+        summary:
+          'Export the xuixdrv1- pairing code from an exit profile for the entry panel. Contains Google credentials and tunnel secrets; panel-to-panel only, treat as a credential.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/import',
+        summary:
+          'Decode a xuixdrv1- pairing code into an entry spec + secret preview (body {code, name?}), then call add to save.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/test/:id',
+        summary: 'Real test through the Drive folder; returns a message plus detail string.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/testCredentials',
+        summary:
+          'Test Google credentials (body {clientId, clientSecret, refreshToken, folderId, profileId?}; empty secret fields with profileId use stored values). Returns {ok, folderName, detail}; ok:false on credential failure.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/xdrive/pcConfig/:id',
+        summary:
+          'Export a ready PC/Android Xray config (secret: Google credentials + tunnel secrets, no-store). Body {kind: pc|android, socksPort?} (SOCKS default 10808). Returns {fileName, content, instructions}. Android needs an app core >= 26.11.8 with mux + VLESS encryption. Delete the file after import.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Profile ID.' }],
+      },
+    ],
+  },
+
+  {
     id: 'wattunnel',
     title: 'WatTunnel tunnels',
     description:

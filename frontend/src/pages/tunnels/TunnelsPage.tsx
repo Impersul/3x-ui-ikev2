@@ -56,6 +56,7 @@ import GooseSection from './GooseSection';
 import ExtTunnelSection from './ExtTunnelSection';
 import VlessReverseSection from './VlessReverseSection';
 import NipoSection from './NipoSection';
+import XdriveSection from './XdriveSection';
 
 const STATE_COLORS: Record<string, string> = {
   healthy: 'success',
@@ -414,6 +415,7 @@ export default function TunnelsPage() {
                   <ExtTunnelSection kind="rakhsh" />
                   <VlessReverseSection />
                   <NipoSection />
+                  <XdriveSection />
                 </Space>
               )}
             </Spin>

@@ -284,6 +284,9 @@ func (a *APIController) initRouter(g *gin.RouterGroup, router http.Handler) {
 	// VLESS Reverse 3x-ui (Iran portal <-> foreign bridge, Xray built-in)
 	NewVlessReverseController(api.Group("/vlessReverse"))
 
+	// XDRIVE (VLESS over Google Drive files, Xray built-in)
+	NewXdriveController(api.Group("/xdrive"))
+
 	// Settings + Xray config management live under the API surface too, so the
 	// same API token drives them. Paths are /panel/api/setting/* and
 	// /panel/api/xray/*.
