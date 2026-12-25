@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	cottendns-go v0.0.0
-	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116
+	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261221
 	github.com/apernet/quic-go v0.61.1-0.20260806010916-184d081eef3e
 	github.com/getlantern/soar v0.2.6
 	github.com/gin-contrib/gzip v1.2.10
